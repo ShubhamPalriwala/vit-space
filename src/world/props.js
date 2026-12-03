@@ -760,6 +760,7 @@ export default async function props(ctx) {
   const addBooth = (x, z, fx, fz) => {
     if (!free(x, z, 1.5, { trees: true })) return false;
     const m = M(x, 0, z, yawTo(fx, fz)); put(boothSolid, m, true); putGlow(boothGlass, m);
+    poolGeos.push(new THREE.PlaneGeometry(6, 6).rotateX(-Math.PI / 2).translate(x + fx * 1.6, 0.13, z + fz * 1.6));
     const q = M(0, 3.0, 0.985); q.premultiply(m); sign.quad(secIt, 1.6, 0.36, q);
     const q2 = M(0, 3.0, 0.915, Math.PI); q2.premultiply(m); sign.quad(secIt, 1.6, 0.36, q2);
     collider(x, z, 1.45); count('booths', 1, x, z); return true;
@@ -881,6 +882,8 @@ export default async function props(ctx) {
       B(3.4, 0.5, 0.08, '#14427a', 0, 3.1, 1.0), B(0.06, 0.4, 0.06, '#55606a', -1.2, 2.86, 1.0), B(0.06, 0.4, 0.06, '#55606a', 1.2, 2.86, 1.0),
     ]);
     put(shelter, m, true);
+    putGlow(merge([B(3.2, 0.05, 0.1, '#f2f6ff', 0, 2.6, 0.1)]), m);
+    poolGeos.push(new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2).translate(x, 0.13, z));
     const busIt = sign.item('busstop', 512, 80, drawLabel('VIT  ·  BUS STOP', '#14427a', '#fff'));
     const q = M(0, 3.1, 1.045); q.premultiply(m); sign.quad(busIt, 3.3, 0.48, q);
     const q2 = M(0, 3.1, 0.955, Math.PI); q2.premultiply(m); sign.quad(busIt, 3.3, 0.48, q2);
@@ -920,6 +923,7 @@ export default async function props(ctx) {
   const tableProtos = UMB.map(([a, b], i) => tableSetProto(a, b, CHAIRS[i % CHAIRS.length]));
   const plainTables = CHAIRS.map((c) => tableSetProto('#fff', '#fff', c, false));
   const menuP = merge([B(0.06, 1.75, 0.06, '#2d2d2d', -0.42, 0.87, 0), B(0.06, 1.75, 0.06, '#2d2d2d', 0.42, 0.87, 0), B(0.98, 1.24, 0.05, '#4a3524', 0, 1.3, -0.01)]);
+  const bulbP = merge([B(0.1, 0.14, 0.1, '#fff1cf', 0, 2.0, 0)]);
   const spots = [];
   for (const p of data.pois) if (p.name && (FOOD.has(p.kind) || !['bicycle_parking', 'fountain', 'artwork', 'place', 'parking', 'parking_entrance', 'bus_stop', 'pump', 'toilets', 'fitness_station', 'research_institute'].includes(p.kind))) spots.push({ name: p.name, x: p.x, z: p.z, food: FOOD.has(p.kind), kind: p.kind });
   for (const b of world.named) if (b.meta?.cat === 'food' || /food|bakery|canteen|chillout|cafe/i.test(b.display || '')) spots.push({ name: b.display, x: b.c[0], z: b.c[1], food: true, b, big: b.a > 400 });
@@ -991,6 +995,7 @@ export default async function props(ctx) {
       if ([0.25, 0.5, 0.75].some((k) => onRoad(ax + (tx - ax) * k, az + (tz - az) * k, 0, false))) continue; // stay on this side of the road
       put(umb ? tableProtos[Math.floor(r() * tableProtos.length)] : plainTables[Math.floor(r() * plainTables.length)], M(tx, 0, tz, r() * 6.28));
       collider(tx, tz, 0.55); claim(tx, tz, 1.25);
+      if (umb) { putGlow(bulbP, M(tx, 0, tz)); poolGeos.push(new THREE.PlaneGeometry(5, 5).rotateX(-Math.PI / 2).translate(tx, 0.13, tz)); }
       placed++; count('tables', 1, tx, tz);
     }
     for (const sl of [2.2, -2.2, 3.5, -3.5]) {

@@ -275,7 +275,9 @@ export default async function vehicles(ctx) {
     let nodes = [];
     for (let i = 0; i < ids.length - 1; i++) { const seg = dijkstra(ids[i], ids[i + 1]); nodes = nodes.concat(nodes.length ? seg.slice(1) : seg); }
     const raw = nodes.map((n) => [nx[n], nz[n]]);
+    if (raw.length < 2) return null;
     const mid = resample(chaikin(resample(raw, 4), 2), 1);
+    if (mid.length < 4) return null;
     const fwd = offsetLeft(mid, LANE), back = offsetLeft(mid.slice().reverse(), LANE);
     const e = mid.length - 1;
     const dEnd = [mid[e][0] - mid[e - 1][0], mid[e][1] - mid[e - 1][1]], dStart = [mid[0][0] - mid[1][0], mid[0][1] - mid[1][1]];
@@ -295,7 +297,7 @@ export default async function vehicles(ctx) {
     });
     stops.sort((a, b) => a.s - b.s);
     return { def, path, stops };
-  });
+  }).filter(Boolean);
 
   /* ---------- battery cars */
   const nCars = routes.reduce((n, r) => n + r.def.cars, 0);
