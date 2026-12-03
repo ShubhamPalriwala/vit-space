@@ -47,7 +47,8 @@ try {
 const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches;
 // graphics quality: ?q= in the URL wins, then the Settings choice, then a guess from the device
 const storedQ = +localStorage.getItem('vit.q') || null;
-const quality = params.get('q') ? +params.get('q') : storedQ ?? (mobile ? 0.6 : 1);
+const qParam = parseFloat(params.get('q'));
+const quality = Math.min(1, Math.max(0.3, Number.isFinite(qParam) ? qParam : storedQ ?? (mobile ? 0.6 : 1)));
 const qualitySource = params.get('q') ? 'url' : storedQ ? 'saved' : 'auto';
 renderer.setPixelRatio(Math.min(devicePixelRatio, quality <= 0.5 ? 1 : quality < 1 ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
@@ -123,7 +124,13 @@ function frame() {
   const night = sky.night;
   for (const m of world.facadeMats) m.emissiveIntensity = night * 0.62;
   for (const m of scene.userData.signMats || []) m.emissiveIntensity = night * 0.6;
-  for (const m of world.waterMats) { m.normalMap.offset.x = elapsed * 0.01; m.normalMap.offset.y = elapsed * 0.006; }
+  for (const m of world.waterMats) {
+    m.normalMap.offset.x = elapsed * 0.01; m.normalMap.offset.y = elapsed * 0.006;
+    // give water its own env map so its reflection strength isn't capped by scene.environmentIntensity
+    if (m.envMap !== scene.environment) { m.envMap = scene.environment; m.needsUpdate = true; }
+    // the midday sky is very bright: keep reflections strong at dawn/dusk, gentler at noon
+    m.envMapIntensity = (m.transparent ? 0.5 : 1) * THREE.MathUtils.lerp(0.9, 0.2, THREE.MathUtils.smoothstep(sky.sunDir.y, 0.1, 0.6));
+  }
   updateVegetation(elapsed);
   for (const e of extras) e?.update?.(dt, { elapsed, night, player, hours: h, camera });
   ui.update(dt, elapsed);

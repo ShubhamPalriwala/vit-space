@@ -203,7 +203,7 @@ export function buildVegetation(data, scene, { roadGrid, buildingGrid, quality: 
     }
   };
   // rain tree: wide umbrella canopy on a short thick trunk
-  const rainGeo = species(new THREE.CylinderGeometry(0.32, 0.55, 5, 7).translate(0, 2.5, 0), blobCanopy(3.6 * (lo ? 1.08 : 1), lo ? 4 : 6, 3.2, 0.48, 1).translate(0, 6.4, 0));
+  const rainGeo = species(new THREE.CylinderGeometry(0.24, 0.4, 5, 7).translate(0, 2.5, 0), blobCanopy(3.6 * (lo ? 1.08 : 1), lo ? 4 : 6, 3.2, 0.48, 1).translate(0, 6.4, 0));
   inst('rain', rainGeo, swayMaterial({ color: '#ffffff', roughness: 0.9 }, BARK), lists.rain, (c) => c.setHSL(0.24 + R() * 0.06, 0.45 + R() * 0.15, 0.27 + R() * 0.08));
   // neem: medium round canopy
   const neemGeo = species(new THREE.CylinderGeometry(0.2, 0.32, 4, 6).translate(0, 2, 0), blobCanopy(2.4 * (lo ? 1.08 : 1), lo ? 3 : 5, 1.6, 0.75, 2).translate(0, 5.2, 0));

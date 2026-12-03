@@ -41,17 +41,18 @@ export class Daylight {
   }
 
   // Sun path for Vellore (12.9°N): rises in the east, passes to the south in winter, sets in the west.
-  sunAt(hours) {
+  sunAt(hours, out = new THREE.Vector3()) {
     const t = (hours - 6.1) / (17.9 - 6.1); // 0 at sunrise, 1 at sunset
     const elev = Math.sin(t * Math.PI) * THREE.MathUtils.degToRad(62) - (t < 0 || t > 1 ? 0.25 : 0);
     const az = THREE.MathUtils.degToRad(100 + t * 160); // from ESE through S to WSW
     const e = t < 0 || t > 1 ? -Math.abs(Math.sin(t * Math.PI)) * 0.6 - 0.1 : elev;
     // x east, z south, y up
-    return new THREE.Vector3(Math.sin(az) * Math.cos(e), Math.sin(e), -Math.cos(az) * Math.cos(e));
+    return out.set(Math.sin(az) * Math.cos(e), Math.sin(e), -Math.cos(az) * Math.cos(e));
   }
 
   update(hours, focus) {
-    const d = this.sunAt(hours);
+    const d = this.sunAt(hours, this._d ||= new THREE.Vector3());
+    const C = (this._c ||= { a: new THREE.Color(), b: new THREE.Color(), sunDay: new THREE.Color('#fff4e0'), sunGold: new THREE.Color('#ff9a52'), hemiDay: new THREE.Color('#cfe3ff'), hemiGold: new THREE.Color('#ffd2a8'), hemiNight: new THREE.Color('#5a6ea8'), gDay: new THREE.Color('#8a7553'), gNight: new THREE.Color('#2a2a3a'), fogDay: new THREE.Color('#cfdbe6'), fogGold: new THREE.Color('#f0b98a'), fogNight: new THREE.Color('#141c36'), moonCol: new THREE.Color('#9fb6ff') });
     this.sunDir.copy(d);
     const u = this.sky.material.uniforms;
     u.sunPosition.value.copy(d);
@@ -62,20 +63,18 @@ export class Daylight {
     u.rayleigh.value = 1.2 + golden * 1.6;
     u.turbidity.value = 5 + golden * 5;
     // sun light
-    const sunCol = new THREE.Color('#fff4e0').lerp(new THREE.Color('#ff9a52'), golden);
-    this.sun.color.copy(sunCol);
+    this.sun.color.copy(C.sunDay).lerp(C.sunGold, golden);
     this.sun.intensity = 2.4 * day + golden * 1.6;
-    const moonDir = d.clone().multiplyScalar(-1); if (moonDir.y < 0.25) moonDir.y = 0.25; moonDir.normalize();
+    const moonDir = (this._m ||= new THREE.Vector3()).copy(d).multiplyScalar(-1); if (moonDir.y < 0.25) moonDir.y = 0.25; moonDir.normalize();
     const L = elev > -0.03 ? d : moonDir;
-    if (elev <= -0.03) { this.sun.color.set('#9fb6ff'); this.sun.intensity = 0.8; }
+    if (elev <= -0.03) { this.sun.color.copy(C.moonCol); this.sun.intensity = 0.8; }
     this.sun.position.copy(focus).addScaledVector(L, 400);
     this.sun.target.position.copy(focus);
     // snap the shadow camera to texels to avoid swimming
     this.hemi.intensity = 0.75 + day * 0.0;
-    this.hemi.color.set('#cfe3ff').lerp(new THREE.Color('#ffd2a8'), golden * 0.6).lerp(new THREE.Color('#5a6ea8'), this.night);
-    this.hemi.groundColor.set('#8a7553').lerp(new THREE.Color('#2a2a3a'), this.night);
-    const fogDay = new THREE.Color('#cfdbe6').lerp(new THREE.Color('#f0b98a'), golden);
-    this.fog.color.copy(fogDay.lerp(new THREE.Color('#141c36'), this.night));
+    this.hemi.color.copy(C.hemiDay).lerp(C.hemiGold, golden * 0.6).lerp(C.hemiNight, this.night);
+    this.hemi.groundColor.copy(C.gDay).lerp(C.gNight, this.night);
+    this.fog.color.copy(C.fogDay).lerp(C.fogGold, golden).lerp(C.fogNight, this.night);
     this.fog.near = 300; this.fog.far = 2800 - this.night * 1200;
     this.renderer.toneMappingExposure = 0.62 + this.night * 0.5;
     this.stars.material.opacity = this.night;
