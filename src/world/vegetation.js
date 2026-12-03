@@ -182,7 +182,7 @@ export function buildVegetation(data, scene, { roadGrid, buildingGrid, quality =
   inst(neemTrunk, trunkMat, lists.neem);
   inst(neemCanopy, swayMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true }), lists.neem, (c) => c.setHSL(0.27 + R() * 0.05, 0.4 + R() * 0.15, 0.3 + R() * 0.07));
   // ashoka: tall drooping column
-  const ashokaGeo = new THREE.ConeGeometry(1.25, 11, 8, 4).translate(0, 6.5, 0);
+  const ashokaGeo = new THREE.ConeGeometry(0.95, 10, 7, 4).translate(0, 6.2, 0);
   { const p = ashokaGeo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); const k = 1 + Math.sin(y * 2.3) * 0.12; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } ashokaGeo.computeVertexNormals(); }
   inst(new THREE.CylinderGeometry(0.12, 0.18, 1.5, 5).translate(0, 0.75, 0), trunkMat, lists.ashoka);
   inst(ashokaGeo, swayMaterial({ color: '#ffffff', roughness: 0.85, flatShading: true }), lists.ashoka, (c) => c.setHSL(0.3 + R() * 0.03, 0.55, 0.18 + R() * 0.05));

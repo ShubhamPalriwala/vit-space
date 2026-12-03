@@ -67,7 +67,7 @@ export class Daylight {
     this.sun.intensity = 2.4 * day + golden * 1.6;
     const moonDir = d.clone().multiplyScalar(-1); if (moonDir.y < 0.25) moonDir.y = 0.25; moonDir.normalize();
     const L = elev > -0.03 ? d : moonDir;
-    if (elev <= -0.03) { this.sun.color.set('#9fb6ff'); this.sun.intensity = 0.55; }
+    if (elev <= -0.03) { this.sun.color.set('#9fb6ff'); this.sun.intensity = 0.8; }
     this.sun.position.copy(focus).addScaledVector(L, 400);
     this.sun.target.position.copy(focus);
     // snap the shadow camera to texels to avoid swimming
@@ -77,7 +77,7 @@ export class Daylight {
     const fogDay = new THREE.Color('#cfdbe6').lerp(new THREE.Color('#f0b98a'), golden);
     this.fog.color.copy(fogDay.lerp(new THREE.Color('#141c36'), this.night));
     this.fog.near = 300; this.fog.far = 2800 - this.night * 1200;
-    this.renderer.toneMappingExposure = 0.62 + this.night * 0.25;
+    this.renderer.toneMappingExposure = 0.62 + this.night * 0.5;
     this.stars.material.opacity = this.night;
     this.moon.position.copy(focus).addScaledVector(moonDir, 8000);
     this.moon.material.opacity = this.night;

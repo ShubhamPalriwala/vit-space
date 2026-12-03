@@ -67,8 +67,8 @@ ui.timeOverride = params.get('t') ? +params.get('t') : null;
 ui.hours = () => (ui.state === 'welcome' && ui.timeOverride == null ? 17.35 : ui.timeOverride ?? istNow());
 
 // optional extra layers, each in its own module so they can grow independently
-const LAYERS = import.meta.glob(['./world/landmarks.js', './world/props.js', './world/life.js', './world/vehicles.js', './gameplay.js', './audio.js']);
-const LABELS = { landmarks: 'Switching on the TT fountain…', props: 'Painting kerbs black and yellow…', life: 'Waking up the hostels…', vehicles: 'Charging the battery cars…', gameplay: 'Publishing the FFCS timetable…', audio: 'Tuning the koels…' };
+const LAYERS = import.meta.glob(['./world/landmarks.js', './world/props.js', './world/life.js', './world/vehicles.js', './gameplay.js', './audio.js', './world/details.js']);
+const LABELS = { landmarks: 'Switching on the TT fountain…', props: 'Painting kerbs black and yellow…', life: 'Waking up the hostels…', vehicles: 'Charging the battery cars…', gameplay: 'Publishing the FFCS timetable…', audio: 'Tuning the koels…', details: 'Sweeping the corridors…' };
 for (const [path, load] of Object.entries(LAYERS)) {
   const k = path.match(/(\w+)\.js$/)[1];
   await step(66 + extras.length * 7, LABELS[k]);

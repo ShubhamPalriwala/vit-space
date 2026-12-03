@@ -24,7 +24,7 @@ export function describe(b) {
     else levels = 1;
     if (b.outside) levels = Math.min(3, 1 + (hashStr(b.id) % 3));
   }
-  return { meta, style, levels, name: meta.name || b.name || '', canopy: kind === 'roof', tank: kind === 'storage_tank' || kind === 'digester' };
+  return { meta, style, levels, name: meta.name || b.name || '', canopy: kind === 'roof' || !!meta.canopy, tank: kind === 'storage_tank' || kind === 'digester' };
 }
 
 function wallsGeo(pts, y0, y1, tileW, tileH, holes = [], tint = null) {
@@ -103,7 +103,7 @@ function insetPts(pts, d) {
 
 export function buildBuildings(data, scene, roadGrid) {
   const groups = new Map(); // key style|variant → {walls:[], style}
-  const roofs = [], parapets = [], trims = [], plinths = [];
+  const roofs = [], parapets = [], trims = [], plinths = [], sheetRoofs = [];
   const colliders = new Grid(30);
   const solids = [];
   const signs = [];
@@ -119,9 +119,19 @@ export function buildBuildings(data, scene, roadGrid) {
     const r = rng(hashStr(b.id));
     if (d.canopy) {
       // open shed: thin roof on posts (bike stands, food court roofs)
-      const roof = capGeo(b.pts, null, 3.4, 4);
-      trims.push(roof);
-      for (const p of b.pts) { const post = new THREE.CylinderGeometry(0.1, 0.1, 3.4, 6); post.translate(p[0], 1.7, p[1]); trims.push(post); }
+      const ch = d.meta.canopy ? 4.6 : 3.4;
+      const roof = capGeo(b.pts, null, ch, 4);
+      (d.meta.canopy ? sheetRoofs : trims).push(roof);
+      if (d.meta.canopy) { const under = capGeo(b.pts, null, ch - 0.25, 4); sheetRoofs.push(under); }
+      for (const p of b.pts) { const post = new THREE.CylinderGeometry(0.12, 0.12, ch, 6); post.translate(p[0], ch / 2, p[1]); trims.push(post); }
+      if (d.meta.canopy) {
+        // interior columns on a grid, like a real food-court shed
+        const bb = bbox(b.pts);
+        for (let x = bb.x0 + 4; x < bb.x1; x += 7) for (let z = bb.z0 + 4; z < bb.z1; z += 7) if (pointInPoly(x, z, b.pts)) { const post = new THREE.CylinderGeometry(0.14, 0.14, ch, 6); post.translate(x, ch / 2, z); trims.push(post); }
+        named.push(b);
+        const best = bestEdge(b, roadGrid);
+        if (best) { b.entrance = best; signs.push({ b, edge: best, text: d.meta.sign || d.name.toUpperCase(), h: ch + 1.6, st, d: { ...d, levels: 1 } }); }
+      }
       continue;
     }
     if (d.tank) {
@@ -212,6 +222,10 @@ export function buildBuildings(data, scene, roadGrid) {
   const rt = roofTex();
   const roofMesh = new THREE.Mesh(mergeGeometries(roofs), new THREE.MeshStandardMaterial({ map: rt, roughness: 0.95 }));
   roofMesh.receiveShadow = true; scene.add(roofMesh);
+  if (sheetRoofs.length) {
+    const sm = new THREE.Mesh(mergeGeometries(sheetRoofs.map(stripUV)), new THREE.MeshStandardMaterial({ color: '#2f7d5b', roughness: 0.6, metalness: 0.2, side: THREE.DoubleSide }));
+    sm.castShadow = true; sm.receiveShadow = true; scene.add(sm);
+  }
   if (trims.length) {
     const tm = new THREE.Mesh(mergeGeometries(trims.map(stripUV).map((g) => g.toNonIndexed ? (g.index ? g.toNonIndexed() : g) : g)), new THREE.MeshStandardMaterial({ color: '#a7a39a', roughness: 0.8, side: THREE.DoubleSide }));
     tm.castShadow = true; tm.receiveShadow = true; scene.add(tm);

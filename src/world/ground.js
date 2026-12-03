@@ -292,7 +292,7 @@ export function buildGround(data, scene, ext) {
     for (let i = 0; i < pos.count; i++) uv.push(pos.getX(i) / (pool ? 6 : 18), pos.getZ(i) / (pool ? 6 : 18));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     const t = wn.clone(); t.needsUpdate = true;
-    const m = new THREE.MeshPhysicalMaterial({ color: pool ? '#3fc2dc' : '#3c6a63', roughness: 0.08, metalness: 0.1, normalMap: t, normalScale: new THREE.Vector2(0.35, 0.35), transparent: pool, opacity: 0.88, clearcoat: 1, clearcoatRoughness: 0.15, envMapIntensity: 1.2 });
+    const m = new THREE.MeshPhysicalMaterial({ color: pool ? '#3fc2dc' : '#3c6a63', roughness: 0.08, metalness: 0.1, normalMap: t, normalScale: new THREE.Vector2(0.35, 0.35), transparent: pool, opacity: 0.88, clearcoat: 1, clearcoatRoughness: 0.15, envMapIntensity: pool ? 1.2 : 5 });
     const mesh = new THREE.Mesh(g, m);
     mesh.position.y = pool ? 0.12 : 0.1;
     mesh.receiveShadow = true;
