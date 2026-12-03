@@ -375,7 +375,8 @@ function plateGen(r) {
 
 // ================================================================== the layer
 export default async function props(ctx) {
-  const { scene, world, data, quality = 1, renderer } = ctx;
+  const { scene, world, data, renderer } = ctx;
+  const quality = Math.min(1, Math.max(0.3, +ctx.quality || 1));
   const t0 = performance.now();
   const r = rng(20260303);
   const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);

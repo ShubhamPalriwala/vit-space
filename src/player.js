@@ -25,6 +25,7 @@ export class Player {
     this.frozen = false;
     this.photo = false;
     this.camPos = new THREE.Vector3();
+    this._want = new THREE.Vector3(); // scratch, reused every frame
   }
 
   setLook(look, reg) {
@@ -106,7 +107,8 @@ export class Player {
       this.bike.rotation.z = -side * Math.min(0.25, spd / 30);
       for (const w of this.bike.userData.wheels) w.rotation.x += (this.cycleSpeed * dt) / 0.34;
       this.avatar.position.y += 0.02;
-      this.avatar.position.addScaledVector(new THREE.Vector3(Math.sin(this.heading), 0, Math.cos(this.heading)), -0.12);
+      this.avatar.position.x -= Math.sin(this.heading) * 0.12;
+      this.avatar.position.z -= Math.cos(this.heading) * 0.12;
     }
     // camera
     this.dist = THREE.MathUtils.lerp(this.dist, this.targetDist, Math.min(1, dt * 8));
@@ -116,7 +118,7 @@ export class Player {
     let d = this.dist;
     // pull the camera in if a building is in the way
     if (this.world.rayBlock) d = Math.min(d, this.world.rayBlock(this.camTarget, -Math.sin(this.yaw) * cp, sp, -Math.cos(this.yaw) * cp, d));
-    const want = new THREE.Vector3(this.pos.x - Math.sin(this.yaw) * cp * d, head + sp * d, this.pos.z - Math.cos(this.yaw) * cp * d);
+    const want = this._want.set(this.pos.x - Math.sin(this.yaw) * cp * d, head + sp * d, this.pos.z - Math.cos(this.yaw) * cp * d);
     want.y = Math.max(want.y, groundY + 0.4);
     this.camPos.lerp(want, Math.min(1, dt * 14));
     this.camera.position.copy(this.camPos);

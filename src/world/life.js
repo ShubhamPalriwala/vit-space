@@ -314,7 +314,8 @@ function buildEgretGeo() {
 /* ================================================================== the layer */
 
 export default async function life(ctx) {
-  const { scene, world, data, quality, camera, ui, player, me, regOf } = ctx;
+  const { scene, world, data, camera, ui, player, me, regOf } = ctx;
+  const quality = Math.min(1, Math.max(0.3, +ctx.quality || 1));
   const R = rng(20260303);
 
   /* ---------- walk graph from campus roads (nodes snap where polylines share points) */
@@ -357,11 +358,15 @@ export default async function life(ctx) {
   const N = Math.max(40, Math.round(150 * quality));
   const crowd = makeStudentCrowd(N, 'student');
   scene.add(crowd.mesh);
+  // Only students near the camera are drawn: they're packed into the first instance slots each frame and
+  // mesh.count trims the rest, so far-away walkers cost nothing in the main or shadow pass (they keep simulating).
+  const DRAW2 = (quality < 1 ? 220 : 300) ** 2;
+  const slotOwner = new Int32Array(N).fill(-1);
   const S = [];
   for (let i = 0; i < N; i++) {
     const r = rng(hashStr('student' + i));
     const look = randomLook(r);
-    applyLook(crowd, i, look);
+    applyLook(crowd, i, look); slotOwner[i] = i;
     const names = look.female ? FEMALE : MALE;
     S.push({
       i, look, reg: makeReg(r), name: names[Math.floor(r() * names.length)],
@@ -470,7 +475,6 @@ export default async function life(ctx) {
       if (st.kind === 'walk') { st.on = st.rank < PH.act; if (st.on) spawn(st); }
       else if (st.kind === 'sit') st.on = h > 7 && h < 21.5;
       else st.on = h > 7.5 && h < 22.5;
-      if (!st.on) crowd.hide(st.i);
     }
   }
 
@@ -592,7 +596,8 @@ export default async function life(ctx) {
       if (!s) { T.el.style.display = 'none'; continue; }
       T.el.style.display = '';
       placed.push([T, s[0], s[1]]);
-      T.el.style.opacity = String(Math.min(1, (14 - Math.sqrt(it[0])) / 3));
+      const op = Math.round(Math.min(1, (14 - Math.sqrt(it[0])) / 3) * 20) / 20;
+      if (op !== T.op) { T.op = op; T.el.style.opacity = String(op); }
     }
     // the player's own ID tag
     const key = regOf(me) + '|' + (me.name || '');
@@ -658,7 +663,7 @@ export default async function life(ctx) {
       PH = phaseOf(h); W = hotW();
       for (const st of S) if (st.kind === 'walk') {
         const on = st.rank < PH.act;
-        if (on && !st.on) { st.on = true; spawn(st); } else if (!on && st.on) { st.on = false; crowd.hide(st.i); }
+        if (on && !st.on) { st.on = true; spawn(st); } else if (!on && st.on) st.on = false;
       }
       lastH = h;
     }
@@ -674,6 +679,8 @@ export default async function life(ctx) {
       for (const st of S) if (st.on && st.local && st.kind === 'walk' && Math.hypot(st.x - p.x, st.z - p.z) > 300) { spawnNearPlayer(st); break; }
     }
     const k = Math.min(1, dt * 6);
+    const cam = camera.position;
+    let nVis = 0;
     for (const st of S) {
       if (!st.on) continue;
       let speed = 0;
@@ -705,9 +712,13 @@ export default async function life(ctx) {
         st.ph += dt * 1.2;
         if (st.talk > 0) st.talk -= dt;
       }
-      crowd.place(st.i, st.x, 0, st.z, st.h);
-      crowd.pose(st.i, st.ph, st.kind === 'walk' ? st.amp : st.kind === 'stand' ? 0.05 : 0, st.pose);
+      if ((st.x - cam.x) ** 2 + (st.z - cam.z) ** 2 > DRAW2) continue;
+      const slot = nVis++;
+      if (slotOwner[slot] !== st.i) { slotOwner[slot] = st.i; applyLook(crowd, slot, st.look); }
+      crowd.place(slot, st.x, 0, st.z, st.h);
+      crowd.pose(slot, st.ph, st.kind === 'walk' ? st.amp : st.kind === 'stand' ? 0.05 : 0, st.pose);
     }
+    crowd.mesh.count = nVis;
     crowd.commit();
 
     // dogs: nap in the shade, sometimes trot around, wag at people

@@ -17,23 +17,46 @@ const SHOT = params.has('shot');
 const loadFill = $('load-fill'), loadMsg = $('load-msg');
 const step = async (pct, msg) => { loadFill.style.width = pct + '%'; if (msg) loadMsg.textContent = msg; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); };
 
+// anything that goes wrong before the welcome screen shows up gets a readable message and a retry button,
+// instead of a loading bar that never finishes
+let booted = false;
+let failed = false;
+const fail = (msg, err) => {
+  if (booted || failed) return; // the first, most specific message wins
+  failed = true;
+  if (err) console.error(err);
+  const l = $('loading');
+  l.classList.add('failed');
+  $('load-err-msg').textContent = msg;
+  $('load-error').hidden = false;
+};
+addEventListener('error', (e) => fail('Something broke while building the campus. A reload usually fixes it.', e.error || e.message));
+addEventListener('unhandledrejection', (e) => fail('Something broke while building the campus. A reload usually fixes it.', e.reason));
+
 const canvas = $('world');
+const hasWebGL = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; } })();
 let renderer;
 try {
+  if (!hasWebGL) throw new Error('WebGL unavailable');
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: SHOT });
 } catch (e) {
-  loadMsg.textContent = 'This browser can’t start WebGL, so the campus can’t load here. Try Chrome or Safari on a newer device.';
+  fail('This browser can’t start WebGL, so the campus can’t be drawn here. Turn on hardware acceleration, or try a recent Chrome, Edge, Firefox or Safari.');
+  document.querySelector('#load-error .text-button')?.remove();
   throw e;
 }
 const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches;
-const quality = params.get('q') ? +params.get('q') : mobile ? 0.6 : 1;
-renderer.setPixelRatio(Math.min(devicePixelRatio, quality < 1 ? 1.5 : 2));
+// graphics quality: ?q= in the URL wins, then the Settings choice, then a guess from the device
+const storedQ = +localStorage.getItem('vit.q') || null;
+const quality = params.get('q') ? +params.get('q') : storedQ ?? (mobile ? 0.6 : 1);
+const qualitySource = params.get('q') ? 'url' : storedQ ? 'saved' : 'auto';
+renderer.setPixelRatio(Math.min(devicePixelRatio, quality <= 0.5 ? 1 : quality < 1 ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = quality > 0.5;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 setAniso(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); window.__vit?.ui?.toast('Graphics paused', 'The GPU reset. Reload the page if the campus stays frozen.'); });
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 12000);
@@ -52,14 +75,15 @@ const PROGRAMMES = [
   ['BIT', 'B.Tech Information Technology'], ['BEC', 'B.Tech Electronics & Comm.'], ['BEE', 'B.Tech Electrical & Electronics'], ['BEI', 'B.Tech Electronics & Instr.'],
   ['BME', 'B.Tech Mechanical Engg.'], ['BCL', 'B.Tech Civil Engg.'], ['BCH', 'B.Tech Chemical Engg.'], ['BBT', 'B.Tech Biotechnology'], ['MIS', 'M.Tech (Int.) Software Engg.'],
 ];
-const saved = JSON.parse(localStorage.getItem('vit.id') || 'null');
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem('vit.id') || 'null'); } catch { /* a corrupt save just means a fresh ID card */ }
 const me = saved || { name: '', year: 25, prog: 'BCE', hostel: '', look: 'm', num: 1000 + Math.floor(Math.random() * 4999) };
 const regOf = (m) => `${m.year}${m.prog}${String(m.num).padStart(4, '0')}`;
 const lookOf = (m) => { const r = rng(hashStr(regOf(m) + m.name)); const f = m.look === 'f' ? true : m.look === 'm' ? false : r() < 0.5; return randomLook(r, f); };
 
 const extras = [];
 const player = new Player(scene, camera, world, lookOf(me), regOf(me));
-const ui = new UI({ world, player, scene, camera, renderer, sky, data, me, regOf, lookOf, PROGRAMMES, HOSTELS, extras });
+const ui = new UI({ world, player, scene, camera, renderer, sky, data, me, regOf, lookOf, PROGRAMMES, HOSTELS, extras, quality, qualitySource, mobile });
 
 // time of day: follows IST unless the player picks a time
 const istNow = () => { const d = new Date(Date.now() + (330 + new Date().getTimezoneOffset()) * 60000); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
@@ -108,6 +132,8 @@ function frame() {
 }
 await step(100, 'Welcome to VIT.');
 $('loading').classList.add('done');
+setTimeout(() => ($('loading').hidden = true), 700); // out of the tab order once it has faded
+booted = true;
 ui.showWelcome();
 frame();
 window.__vit = { world, player, ui, scene, camera, sky, renderer };

@@ -7,11 +7,14 @@ import { rng, pointInPoly, distToPolyline, bbox, Grid } from './geo.js';
 const windUniform = { value: 0 };
 export function updateVegetation(t) { windUniform.value = t; }
 
-function swayMaterial(params) {
+function swayMaterial(params, bark) {
   const m = new THREE.MeshStandardMaterial(params);
+  const uBark = { value: bark || new THREE.Color('#5a4636') };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = windUniform;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace(
+    sh.uniforms.uBark = uBark;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uBark;\nattribute float aTrunk;')
+      .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb = mix(vColor.rgb, uBark, aTrunk);\n#endif').replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
        #ifdef USE_INSTANCING
@@ -23,6 +26,7 @@ function swayMaterial(params) {
        #endif`,
     );
   };
+  m.customProgramCacheKey = () => 'veg-sway';
   return m;
 }
 
@@ -42,16 +46,17 @@ function blobCanopy(r, n, spread, squash, seed) {
   return g;
 }
 
-function palmGeos() {
+function palmGeos(lo = false) {
   const trunkPts = [];
   for (let i = 0; i <= 8; i++) trunkPts.push(new THREE.Vector3(Math.sin(i / 8) * 0.9, (i / 8) * 9, 0));
   const trunk = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(trunkPts), 8, 0.2, 6, false);
   const fronds = [];
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2;
+  const nF = lo ? 8 : 9;
+  for (let i = 0; i < nF; i++) {
+    const a = (i / nF) * Math.PI * 2;
     const g = new THREE.BufferGeometry();
     const pos = [];
-    const L = 4.2, segs = 6;
+    const L = 4.2, segs = lo ? 4 : 6;
     for (let s = 0; s < segs; s++) {
       const t0 = s / segs, t1 = (s + 1) / segs;
       const w0 = Math.sin(t0 * Math.PI) * 0.9, w1 = Math.sin(t1 * Math.PI) * 0.9;
@@ -68,7 +73,8 @@ function palmGeos() {
   return { trunk, fronds: mergeGeometries(fronds) };
 }
 
-export function buildVegetation(data, scene, { roadGrid, buildingGrid, quality = 1 }) {
+export function buildVegetation(data, scene, { roadGrid, buildingGrid, quality: q = 1 }) {
+  const quality = Math.min(1, Math.max(0.3, +q || 1)); // ?q=abc must not give NaN tree counts
   const R = rng(77);
   const blockers = new Grid(30);
   for (const a of data.areas) if (['water', 'pool', 'pitch', 'track', 'parking', 'construction', 'plant'].includes(a.kind)) { const b = bbox(a.pts); blockers.insertBox(a, b.x0, b.z0, b.x1, b.z1); }
@@ -154,48 +160,65 @@ export function buildVegetation(data, scene, { roadGrid, buildingGrid, quality =
   }
 
   // ---- meshes
+  // Each species is one merged trunk+canopy model (aTrunk marks trunk vertices, which keep the bark colour instead of
+  // the per-tree foliage colour). Trees are binned into 500 m spatial chunks, one InstancedMesh per species
+  // per chunk, so the main pass frustum-culls chunks behind the camera and the shadow pass (a 180 m box around the
+  // player) only draws the one to four chunks it overlaps instead of every tree on the map.
+  const CELL = 500;
+  const lo = quality < 1; // mobile: fewer canopy blobs / frond segments
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   const C = new THREE.Color();
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#5a4636', roughness: 1 });
+  const BARK = new THREE.Color('#5a4636');
+  const species = (trunk, canopy, flat = false) => {
+    const t = trunk.index ? trunk.toNonIndexed() : trunk;
+    const c = canopy.index ? canopy.toNonIndexed() : canopy;
+    for (const g of [t, c]) { for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); }
+    if (flat) c.computeVertexNormals(); // non-indexed -> per-face normals, i.e. flat shading
+    t.setAttribute('aTrunk', new THREE.BufferAttribute(new Float32Array(t.attributes.position.count).fill(1), 1));
+    c.setAttribute('aTrunk', new THREE.BufferAttribute(new Float32Array(c.attributes.position.count), 1));
+    return mergeGeometries([t, c]);
+  };
   const made = [];
-  const inst = (geo, mat, list, fn, castShadow = true) => {
-    if (!list.length) return null;
-    const m = new THREE.InstancedMesh(geo, mat, list.length);
+  const inst = (name, geo, mat, list, fn, castShadow = true) => {
+    if (!list.length) return;
+    const cells = new Map();
     list.forEach((it, i) => {
-      const [x, z, s, rot] = it;
-      M.compose(P.set(x, 0, z), Q.setFromAxisAngle(Y, rot), S.set(s, s, s));
-      m.setMatrixAt(i, M);
-      if (fn) { fn(C, i); m.setColorAt(i, C); }
+      const k = Math.floor(it[0] / CELL) + ',' + Math.floor(it[1] / CELL);
+      let a = cells.get(k); if (!a) cells.set(k, (a = [])); a.push(i);
     });
-    m.castShadow = castShadow; m.receiveShadow = true;
-    scene.add(m); made.push(m);
-    return m;
+    const cols = fn ? list.map((_, i) => { fn(C, i); return C.clone(); }) : null; // colour draws in list order (same RNG sequence as before)
+    for (const [k, idx] of cells) {
+      const m = new THREE.InstancedMesh(geo, mat, idx.length);
+      idx.forEach((li, j) => {
+        const [x, z, s, rot] = list[li];
+        M.compose(P.set(x, 0, z), Q.setFromAxisAngle(Y, rot), S.set(s, s, s));
+        m.setMatrixAt(j, M);
+        if (cols) m.setColorAt(j, cols[li]);
+      });
+      m.computeBoundingSphere();
+      m.castShadow = castShadow; m.receiveShadow = true;
+      m.name = `trees-${name}-${k}`;
+      scene.add(m); made.push(m);
+    }
   };
   // rain tree: wide umbrella canopy on a short thick trunk
-  const rainTrunk = new THREE.CylinderGeometry(0.32, 0.55, 5, 7).translate(0, 2.5, 0);
-  const rainCanopy = blobCanopy(3.6, 6, 3.2, 0.48, 1).translate(0, 6.4, 0);
-  inst(rainTrunk, trunkMat, lists.rain);
-  inst(rainCanopy, swayMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true }), lists.rain, (c) => c.setHSL(0.24 + R() * 0.06, 0.45 + R() * 0.15, 0.27 + R() * 0.08));
+  const rainGeo = species(new THREE.CylinderGeometry(0.32, 0.55, 5, 7).translate(0, 2.5, 0), blobCanopy(3.6 * (lo ? 1.08 : 1), lo ? 4 : 6, 3.2, 0.48, 1).translate(0, 6.4, 0));
+  inst('rain', rainGeo, swayMaterial({ color: '#ffffff', roughness: 0.9 }, BARK), lists.rain, (c) => c.setHSL(0.24 + R() * 0.06, 0.45 + R() * 0.15, 0.27 + R() * 0.08));
   // neem: medium round canopy
-  const neemTrunk = new THREE.CylinderGeometry(0.2, 0.32, 4, 6).translate(0, 2, 0);
-  const neemCanopy = blobCanopy(2.4, 5, 1.6, 0.75, 2).translate(0, 5.2, 0);
-  inst(neemTrunk, trunkMat, lists.neem);
-  inst(neemCanopy, swayMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true }), lists.neem, (c) => c.setHSL(0.27 + R() * 0.05, 0.4 + R() * 0.15, 0.3 + R() * 0.07));
+  const neemGeo = species(new THREE.CylinderGeometry(0.2, 0.32, 4, 6).translate(0, 2, 0), blobCanopy(2.4 * (lo ? 1.08 : 1), lo ? 3 : 5, 1.6, 0.75, 2).translate(0, 5.2, 0));
+  inst('neem', neemGeo, swayMaterial({ color: '#ffffff', roughness: 0.9 }, BARK), lists.neem, (c) => c.setHSL(0.27 + R() * 0.05, 0.4 + R() * 0.15, 0.3 + R() * 0.07));
   // ashoka: tall drooping column
-  const ashokaGeo = new THREE.ConeGeometry(0.95, 10, 7, 4).translate(0, 6.2, 0);
-  { const p = ashokaGeo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); const k = 1 + Math.sin(y * 2.3) * 0.12; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } ashokaGeo.computeVertexNormals(); }
-  inst(new THREE.CylinderGeometry(0.12, 0.18, 1.5, 5).translate(0, 0.75, 0), trunkMat, lists.ashoka);
-  inst(ashokaGeo, swayMaterial({ color: '#ffffff', roughness: 0.85, flatShading: true }), lists.ashoka, (c) => c.setHSL(0.3 + R() * 0.03, 0.55, 0.18 + R() * 0.05));
+  const ashokaGeo = new THREE.ConeGeometry(0.95, 10, 7, lo ? 3 : 4).translate(0, 6.2, 0);
+  { const p = ashokaGeo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); const k = 1 + Math.sin(y * 2.3) * 0.12; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } }
+  inst('ashoka', species(new THREE.CylinderGeometry(0.12, 0.18, 1.5, 5).translate(0, 0.75, 0), ashokaGeo, true), swayMaterial({ color: '#ffffff', roughness: 0.85 }, BARK), lists.ashoka, (c) => c.setHSL(0.3 + R() * 0.03, 0.55, 0.18 + R() * 0.05));
   // gulmohar: flat spreading crown, flame orange flowers
-  const gulCanopy = blobCanopy(3, 6, 2.6, 0.38, 3).translate(0, 5.6, 0);
-  inst(new THREE.CylinderGeometry(0.22, 0.4, 4.6, 6).translate(0, 2.3, 0), trunkMat, lists.gulmohar);
-  inst(gulCanopy, swayMaterial({ color: '#ffffff', roughness: 0.9, flatShading: true }), lists.gulmohar, (c) => (R() < 0.75 ? c.setHSL(0.02 + R() * 0.04, 0.8, 0.45 + R() * 0.08) : c.setHSL(0.25, 0.45, 0.3)));
+  const gulGeo = species(new THREE.CylinderGeometry(0.22, 0.4, 4.6, 6).translate(0, 2.3, 0), blobCanopy(3 * (lo ? 1.08 : 1), lo ? 4 : 6, 2.6, 0.38, 3).translate(0, 5.6, 0));
+  inst('gulmohar', gulGeo, swayMaterial({ color: '#ffffff', roughness: 0.9 }, BARK), lists.gulmohar, (c) => (R() < 0.75 ? c.setHSL(0.02 + R() * 0.04, 0.8, 0.45 + R() * 0.08) : c.setHSL(0.25, 0.45, 0.3)));
   // coconut palms
-  const palm = palmGeos();
-  inst(palm.trunk, new THREE.MeshStandardMaterial({ color: '#7d6a55', roughness: 1 }), lists.palm);
-  inst(palm.fronds, swayMaterial({ color: '#ffffff', roughness: 0.85, side: THREE.DoubleSide }), lists.palm, (c) => c.setHSL(0.21 + R() * 0.05, 0.5, 0.3 + R() * 0.08));
+  const palm = palmGeos(lo);
+  inst('palm', species(palm.trunk, palm.fronds), swayMaterial({ color: '#ffffff', roughness: 0.85, side: THREE.DoubleSide }, new THREE.Color('#7d6a55')), lists.palm, (c) => c.setHSL(0.21 + R() * 0.05, 0.5, 0.3 + R() * 0.08));
   // hedges
-  inst(new THREE.BoxGeometry(2.6, 0.9, 0.8).translate(0, 0.45, 0), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), lists.hedge, (c) => c.setHSL(0.28, 0.45, 0.25 + R() * 0.05), false);
+  inst('hedge', new THREE.BoxGeometry(2.6, 0.9, 0.8).translate(0, 0.45, 0), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), lists.hedge, (c) => c.setHSL(0.28, 0.45, 0.25 + R() * 0.05), false);
 
   const trees = [...lists.rain, ...lists.neem, ...lists.gulmohar, ...lists.palm, ...lists.ashoka];
   const treeGrid = new Grid(20);

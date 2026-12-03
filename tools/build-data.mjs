@@ -62,7 +62,13 @@ const centroid = (pts) => {
   return [Math.round((x / pts.length) * 10) / 10, Math.round((z / pts.length) * 10) / 10];
 };
 
-const out = { origin: { lat: LAT0, lon: LON0 }, boundary: [], buildings: [], roads: [], areas: [], treeRows: [], trees: [], walls: [], pois: [], context: { roads: [], buildings: [] } };
+const out = { origin: { lat: LAT0, lon: LON0 }, boundary: [], buildings: [], roads: [], areas: [], treeRows: [], trees: [], walls: [], pois: [], features: [], context: { roads: [], buildings: [] } };
+// Typos in the OSM names that would otherwise show up on signs and place cards.
+const NAME_FIX = { 'Tiruvallur Statue': 'Thiruvalluvar Statue', 'convinience store': 'Convenience Store', 'Automative Research Center': 'Automotive Research Centre', 'Kamdar opticians': 'Kamdar Opticians', 'Perl Research Park': 'Pearl Research Park' };
+const nameOf = (t) => NAME_FIX[t.name] || t.name || '';
+// Small street furniture the details layer draws: gates, emergency assembly points, hydrants, entrances, wells, telescope.
+const featureKind = (t) => t.barrier === 'gate' ? 'gate' : t.emergency === 'assembly_point' ? 'assembly_point' : t.emergency === 'fire_hydrant' ? 'fire_hydrant' :
+  t.entrance ? 'entrance' : t.man_made === 'water_well' ? 'water_well' : t.man_made === 'telescope' ? 'telescope' : null;
 const seen = new Set();
 
 // ---- campus boundary
@@ -79,12 +85,27 @@ for (const e of campus) {
   const id = e.type[0] + e.id;
   if (seen.has(id)) continue;
   seen.add(id);
+  const fk = featureKind(t);
+  if (fk && !t.building) {
+    const g = e.type === 'node' ? [P(e)] : (e.geometry || []).map(P);
+    if (g.length) {
+      const f = { kind: fk, x: Math.round((g.reduce((s, p) => s + p[0], 0) / g.length) * 10) / 10, z: Math.round((g.reduce((s, p) => s + p[1], 0) / g.length) * 10) / 10 };
+      if (g.length > 1) f.pts = g;
+      if (t.ref) f.ref = t.ref;
+      if (t.locked === 'yes') f.locked = 1;
+      if (t.motor_vehicle === 'no') f.foot = 1;
+      if (t.entrance && t.entrance !== 'yes') f.type = t.entrance;
+      if (t['telescope:type']) f.type = t['telescope:type'];
+      out.features.push(f);
+    }
+    if (fk !== 'gate' || e.type === 'node') continue;
+  }
   if (t.building && (e.type === 'way' || e.type === 'relation')) {
     const { outer, inner } = ringsOf(e);
     for (const r of outer) {
       const pts = conv(r);
       if (pts.length < 3) continue;
-      const b = { id, name: t.name || '', kind: t.building, pts, c: centroid(pts), a: Math.round(Math.abs(area(pts))) };
+      const b = { id, name: nameOf(t), kind: t.building, pts, c: centroid(pts), a: Math.round(Math.abs(area(pts))) };
       if (t['building:levels']) b.levels = +t['building:levels'];
       if (t.height) b.h = parseFloat(t.height);
       if (t.alt_name) b.alt = t.alt_name;
@@ -139,7 +160,7 @@ for (const e of campus) {
       const kind = t.amenity || t.shop || t.tourism || t.leisure || t.man_made || t.highway || t.barrier || 'place';
       if (kind === 'crossing') continue;
       const [x, z] = P(e);
-      const poi = { name: t.name || '', kind, x, z };
+      const poi = { name: nameOf(t), kind, x, z };
       for (const k of ['cuisine', 'opening_hours', 'brand', 'addr:floor', 'level', 'artwork_type', 'description', 'operator']) if (t[k]) poi[k.replace('addr:', '')] = t[k];
       out.pois.push(poi);
     }

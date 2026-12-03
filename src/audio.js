@@ -1,7 +1,9 @@
 // Tiny synthesised soundscape (no audio files): koels and mynas by day, crickets at night, Katpadi Road traffic
 // when you're near the main road, and a cycle bell on B.
+const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } } };
+
 export default async function ({ ui, player, data }) {
-  let ac = null, master = null, muted = localStorage.getItem('vit.mute') === '1';
+  let ac = null, master = null, muted = store.get('vit.mute') === '1';
   const start = () => {
     if (ac) return;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -16,14 +18,23 @@ export default async function ({ ui, player, data }) {
     const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
     traffic = ac.createGain(); traffic.gain.value = 0;
     src.connect(lp).connect(traffic).connect(master); src.start();
+    if (document.hidden) ac.suspend().catch(() => {});
   };
+  // stop the traffic loop (and everything else) while the tab is in the background
+  document.addEventListener('visibilitychange', () => {
+    if (!ac) return;
+    if (document.hidden) ac.suspend().catch(() => {}); else ac.resume().catch(() => {});
+  });
   let traffic = null;
   ui.on('start', start);
-  addEventListener('pointerdown', start, { once: true });
-  addEventListener('keydown', start, { once: true });
+  // any gesture creates the context, or un-sticks one the browser left suspended (autoplay policy, iOS interruptions)
+  const kick = () => { start(); if (ac && ac.state !== 'running' && !document.hidden) ac.resume().catch(() => {}); };
+  addEventListener('pointerdown', kick);
+  addEventListener('keydown', kick);
 
   const tone = (f0, f1, dur, type = 'sine', vol = 0.15, delay = 0) => {
-    if (!ac) return;
+    // a suspended context's clock is frozen, so scheduled nodes would never stop and would pile up
+    if (!ac || ac.state !== 'running') return;
     const t = ac.currentTime + delay;
     const o = ac.createOscillator(), g = ac.createGain();
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
@@ -39,8 +50,8 @@ export default async function ({ ui, player, data }) {
 
   // mute toggle on N
   addEventListener('keydown', (e) => {
-    if (e.code !== 'KeyN' || ui.state !== 'play' || e.target.tagName === 'INPUT') return;
-    muted = !muted; localStorage.setItem('vit.mute', muted ? '1' : '0');
+    if (e.code !== 'KeyN' || e.repeat || ui.state !== 'play' || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+    muted = !muted; store.set('vit.mute', muted ? '1' : '0');
     if (master) master.gain.value = muted ? 0 : 0.5;
     ui.toast('Sound ' + (muted ? 'off' : 'on'), 'N to toggle');
   });
@@ -49,7 +60,12 @@ export default async function ({ ui, player, data }) {
   const roads = data.context.roads.filter((r) => r.w >= 9 || /road/i.test(r.name));
   return {
     update(dt, f) {
-      if (!ac || ui.state !== 'play') return;
+      if (!ac) return;
+      if (ui.state !== 'play') { // welcome screen: no Katpadi Road rumble behind the ID card
+        if (traffic && traffic.gain.value > 0.001) traffic.gain.setTargetAtTime(0, ac.currentTime, 0.3);
+        frame = 29; // re-evaluate distance on the first frame back in play
+        return;
+      }
       tBird -= dt; tCricket -= dt;
       if (f.night < 0.5 && tBird < 0) { (Math.random() < 0.4 ? koel : myna)(); tBird = 4 + Math.random() * 9; }
       if (f.night > 0.5 && tCricket < 0) { cricket(); tCricket = 0.35 + Math.random() * 0.6; }
@@ -58,7 +74,7 @@ export default async function ({ ui, player, data }) {
         let dmin = 400;
         const p = player.pos;
         for (const r of roads) for (const q of r.pts) { const d = Math.hypot(q[0] - p.x, q[1] - p.z); if (d < dmin) dmin = d; }
-        traffic.gain.value = Math.max(0, 0.35 * (1 - dmin / 180));
+        traffic.gain.setTargetAtTime(Math.max(0, 0.35 * (1 - dmin / 180)), ac.currentTime, 0.25); // ramp, no zipper clicks
       }
     },
   };

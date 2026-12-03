@@ -286,6 +286,15 @@ export default async function gameplay(ctx) {
   const DEF = { att: {}, wallet: 2500, spent: 0, orders: 0, dishes: {}, outlets: {}, foodys: 0, ach: {}, roads: [], corners: [], hostel: { last: '', streak: 0, best: 0, total: 0 }, remind: true, onTime: 0, proxies: 0, caught: 0, late: 0, topups: 0 };
   let S;
   try { S = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { S = { ...DEF }; }
+  // a hand-edited / older save must not crash the HUD: coerce every field back to the expected shape
+  const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+  for (const k of Object.keys(DEF)) {
+    const d = DEF[k];
+    if (Array.isArray(d)) S[k] = Array.isArray(S[k]) ? S[k] : [];
+    else if (isObj(d)) S[k] = isObj(S[k]) ? { ...S[k] } : {};
+    else if (typeof d === 'number') S[k] = Number.isFinite(S[k]) ? S[k] : d;
+    else if (typeof d === 'boolean') S[k] = typeof S[k] === 'boolean' ? S[k] : d;
+  }
   S.hostel = { ...DEF.hostel, ...S.hostel };
   let saveT = 0;
   const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private mode */ } }, 250); };
@@ -441,11 +450,15 @@ export default async function gameplay(ctx) {
   const mission = $('mission');
 
   // ---------------------------------------------------------------- HUD chip
+  let chipTxt = '';
   function refreshChip() {
     if (!TT) return;
     const o = overall();
-    $('gp-chip-a').textContent = Math.round(o) + '%';
-    $('gp-chip-w').textContent = inr(S.wallet);
+    const a = Math.round(o) + '%', w = inr(S.wallet);
+    if (a + w === chipTxt) return; // called every second; don't touch the DOM unless something changed
+    chipTxt = a + w;
+    $('gp-chip-a').textContent = a;
+    $('gp-chip-w').textContent = w;
     chip.classList.toggle('low', o < 75);
   }
 
@@ -773,16 +786,17 @@ export default async function gameplay(ctx) {
   ui.on('discover', () => checkAch());
 
   // ---------------------------------------------------------------- hooks
+  // (not while riding a battery car: E must hop off, even when the car stops next to Foodys)
   const myPrompt = () => {
     const p = ui.interact;
-    if (!p || ui.state !== 'play') return null;
+    if (!p || ui.state !== 'play' || ui.vitRiding) return null;
     if (isFood(p)) return `<kbd>E</kbd>Order at ${esc(p.name)}<span class="gp-pr">${inr(S.wallet)}</span>`;
     if (me.hostel && p.id === me.hostel && S.hostel.last !== dayKey()) return `<kbd>E</kbd>Check in · ${esc(p.name)}${S.hostel.streak ? `<span class="gp-pr">🔥 ${S.hostel.streak}</span>` : ''}`;
     return null;
   };
   const myInteract = () => {
     const p = ui.interact;
-    if (!p) return false;
+    if (!p || ui.vitRiding) return false;
     if (isFood(p)) { openMenu(p); return true; }
     if (me.hostel && p.id === me.hostel && S.hostel.last !== dayKey()) { checkIn(p); return true; }
     return false;

@@ -235,7 +235,8 @@ const SEATS = [[-0.3, 0.72, 0], [0.3, 0.72, 0], [-0.4, -0.1, 0], [0, -0.1, 0], [
 const SEAT_Y = 0.2;
 
 export default async function vehicles(ctx) {
-  const { scene, world, data, quality, camera, ui, player } = ctx;
+  const { scene, world, data, camera, ui, player } = ctx;
+  const quality = Math.min(1, Math.max(0.3, +ctx.quality || 1));
   const R = rng(4523);
   const VT = { residential: 1, unclassified: 1, service: 1.6 };
   const tmp = [0, 0], tmp2 = [0, 0];
@@ -328,6 +329,7 @@ export default async function vehicles(ctx) {
     car.next = rt.stops.findIndex((q) => q.s > s); if (car.next < 0) car.next = 0;
     cars.push(car);
   }
+  const routeCars = routes.map((rt) => cars.filter((c) => c.rt === rt)); // re-sorted in place each frame
   // passengers (and drivers) are ordinary instanced students sitting on the benches
   const pax = makeStudentCrowd(nCars * SEATS.length, 'student');
   scene.add(pax.mesh);
@@ -598,6 +600,8 @@ export default async function vehicles(ctx) {
   /* ---------- per-frame */
   const BC_VMAX = 4.6;
   const v3 = new THREE.Vector3();
+  const nightMats = [bcMats, busMats, carMats, autoMats, bikeMats], meshList = Object.values(meshes);
+  const near = [], bySort = (a, b) => a[0] - b[0], byS = (a, b) => a.s - b.s;
   let frame = 0, lastFill = -1;
   function stopForPlayer(x, z, h, v, halfW, front) {
     if (ride) return Infinity;
@@ -622,15 +626,15 @@ export default async function vehicles(ctx) {
   function update(dt, f) {
     frame++;
     const h = f.hours ?? 12;
-    for (const m of [bcMats, busMats, carMats, autoMats, bikeMats]) m.uniforms.uNight.value = f.night;
+    for (const m of nightMats) m.uniforms.uNight.value = f.night;
     pax.mats.uniforms.uGlow.value = f.night * 0.07;
     const p = player.pos;
     const play = ui.state === 'play';
     if (lastFill < 0 || Math.abs(h - lastFill) > 2) { for (const c of cars) fillSeats(c, h); lastFill = h; }
 
     // battery cars
-    for (const rt of routes) {
-      const list = cars.filter((c) => c.rt === rt).sort((a, b) => a.s - b.s);
+    for (let r = 0; r < routes.length; r++) {
+      const rt = routes[r], list = routeCars[r].sort(byS);
       for (let k = 0; k < list.length; k++) {
         const car = list[k], T = rt.path.L;
         let vT = BC_VMAX;
@@ -687,7 +691,7 @@ export default async function vehicles(ctx) {
       const lo = Math.max(0, ln.sP - 330), hi = Math.min(P.L, ln.sP + 330);
       const vs = ln.veh;
       if (!ln.init) { ln.init = true; vs.forEach((v, k) => { v.s = lo + ((hi - lo) * (k + R() * 0.6)) / vs.length; v.v = v.vmax * 0.8; }); }
-      vs.sort((a, b) => a.s - b.s);
+      vs.sort(byS);
       for (let k = 0; k < vs.length; k++) {
         const v = vs[k], T = v.T;
         let vT = v.vmax * (f.night > 0.5 ? 0.85 : 1);
@@ -711,7 +715,7 @@ export default async function vehicles(ctx) {
     }
     for (const v of all) for (const pl of v.T.plates) { if (v.hidden) PM.fill(0, q * 16, q++ * 16 + 16); else placePlate(q++, v.x, v.z, v.h, pl); }
     plates.instanceMatrix.needsUpdate = true;
-    for (const m of Object.values(meshes)) m.commit();
+    for (const m of meshList) m.commit();
 
     // hop-on target
     hopTarget = null;
@@ -722,16 +726,16 @@ export default async function vehicles(ctx) {
 
     // plate tags for vehicles right next to you
     if (frame % 2 === 0) {
-      const near = [];
+      near.length = 0;
       if (play) {
         for (const v of all) { if (v.hidden) continue; const d = Math.hypot(v.x - p.x, v.z - p.z); if (d < 11) near.push([d, v]); }
         for (const b of busTagObjs) { const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < 13) near.push([d, b]); }
       }
-      near.sort((a, b) => a[0] - b[0]);
+      near.sort(bySort);
       camera.updateMatrixWorld();
       for (let k = 0; k < plateTags.length; k++) {
         const tg = plateTags[k], it = near[k];
-        if (!it) { tg.el.style.display = 'none'; tg.who = null; continue; }
+        if (!it) { if (tg.who) { tg.el.style.display = 'none'; tg.who = null; } continue; }
         const v = it[1];
         if (tg.who !== v) { tg.who = v; tg.el.textContent = v.text; tg.el.className = 'tag plate' + (v.yellow ? ' y' : ''); }
         v3.set(v.x, (v.T.H || 1.5) + 0.45, v.z).project(camera);

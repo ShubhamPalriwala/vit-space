@@ -263,7 +263,8 @@ function crownTex() {
 
 // ---------------------------------------------------------------- the module
 export default async function landmarks(ctx) {
-  const { scene, world, data, quality = 1 } = ctx;
+  const { scene, world, data } = ctx;
+  const quality = Math.min(1, Math.max(0.3, +ctx.quality || 1));
   makeMats();
   const root = new THREE.Group(); root.name = 'landmarks'; scene.add(root);
   const keepPolys = [];
@@ -1085,7 +1086,8 @@ export default async function landmarks(ctx) {
       for (let i = 0; i < o.count; i++) {
         const x = a[i * 16 + 12], y = a[i * 16 + 13], z = a[i * 16 + 14];
         if (Math.abs(y) > 0.01) continue;
-        if (inside(x, z)) { o.setMatrixAt(i, Z); hit = true; n++; }
+        // collapse in place (scale 0 but keep the position) so chunked tree meshes keep tight bounding spheres
+        if (inside(x, z)) { Z.elements[12] = x; Z.elements[14] = z; o.setMatrixAt(i, Z); hit = true; n++; }
       }
       if (hit) { o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere?.(); }
     }
