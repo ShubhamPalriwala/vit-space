@@ -67,16 +67,16 @@ export class Daylight {
     this.sun.intensity = 2.4 * day;
     const moonDir = d.clone().multiplyScalar(-1); if (moonDir.y < 0.25) moonDir.y = 0.25; moonDir.normalize();
     const L = elev > -0.03 ? d : moonDir;
-    if (elev <= -0.03) { this.sun.color.set('#9fb6ff'); this.sun.intensity = 0.35; }
+    if (elev <= -0.03) { this.sun.color.set('#9fb6ff'); this.sun.intensity = 0.55; }
     this.sun.position.copy(focus).addScaledVector(L, 400);
     this.sun.target.position.copy(focus);
     // snap the shadow camera to texels to avoid swimming
-    this.hemi.intensity = 0.2 + day * 0.55;
-    this.hemi.color.set('#cfe3ff').lerp(new THREE.Color('#ffd2a8'), golden * 0.6).lerp(new THREE.Color('#3a4a78'), this.night);
-    this.hemi.groundColor.set('#8a7553').lerp(new THREE.Color('#1c1a24'), this.night);
+    this.hemi.intensity = 0.75 + day * 0.0;
+    this.hemi.color.set('#cfe3ff').lerp(new THREE.Color('#ffd2a8'), golden * 0.6).lerp(new THREE.Color('#5a6ea8'), this.night);
+    this.hemi.groundColor.set('#8a7553').lerp(new THREE.Color('#2a2a3a'), this.night);
     const fogDay = new THREE.Color('#cfdbe6').lerp(new THREE.Color('#f0b98a'), golden);
-    this.fog.color.copy(fogDay.lerp(new THREE.Color('#0c1224'), this.night));
-    this.fog.near = 220; this.fog.far = 1900 - this.night * 700;
+    this.fog.color.copy(fogDay.lerp(new THREE.Color('#141c36'), this.night));
+    this.fog.near = 300; this.fog.far = 2800 - this.night * 1200;
     this.renderer.toneMappingExposure = 0.62 + this.night * 0.25;
     this.stars.material.opacity = this.night;
     this.moon.position.copy(focus).addScaledVector(moonDir, 8000);

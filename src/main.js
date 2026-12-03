@@ -97,7 +97,7 @@ function frame() {
   const focus = ui.state === 'play' ? player.pos : ui.introFocus;
   sky.update(h, focus);
   const night = sky.night;
-  for (const m of world.facadeMats) m.emissiveIntensity = night * 1.15;
+  for (const m of world.facadeMats) m.emissiveIntensity = night * 0.62;
   for (const m of scene.userData.signMats || []) m.emissiveIntensity = night * 0.6;
   for (const m of world.waterMats) { m.normalMap.offset.x = elapsed * 0.01; m.normalMap.offset.y = elapsed * 0.006; }
   updateVegetation(elapsed);

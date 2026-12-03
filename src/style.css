@@ -146,6 +146,7 @@ h1 em { color: var(--gold); }
 .tbtns button { width: 56px; height: 56px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(15,22,40,.55); color: #fff; font-size: 20px; font-weight: 800; }
 
 body.photo #hud, body.photo #tags { display: none; }
+body.panel-open #hud, body.panel-open #tags { opacity: 0; transition: opacity .2s; }
 
 @media (max-width: 860px) {
   #welcome { padding: 18px; overflow: auto; background: rgba(8,14,32,.86); justify-content: flex-start; gap: 20px; }

@@ -21,7 +21,7 @@ export const STYLES = {
 
 // category: academic | hostel-men | hostel-women | food | sports | services | landmark
 export const PLACES = {
-  r21134208: { name: 'Technology Tower', short: 'TT', cat: 'academic', levels: 8, style: 'academicBlue', sign: 'TECHNOLOGY TOWER', desc: 'TT — the face of VIT. Seven floors of classrooms, labs and the long corridors where every first-year gets lost at least once. The fountain garden out front is where half of campus waits for the other half.' },
+  r21134208: { name: 'Technology Tower', short: 'TT', cat: 'academic', levels: 7, style: 'academicBlue', sign: 'TECHNOLOGY TOWER', desc: 'TT — the face of VIT. Seven floors of classrooms, labs and the long corridors where every first-year gets lost at least once. The fountain garden out front is where half of campus waits for the other half.' },
   r20995799: { name: 'Silver Jubilee Tower', short: 'SJT', cat: 'academic', levels: 11, style: 'sjt', sign: 'SILVER JUBILEE TOWER', desc: 'SJT, opened for VIT’s 25th year. Blue glass, eleven floors, and lift queues that make an 8 a.m. class in SJT 8th floor a genuine cardio session.' },
   r14938176: { name: 'Main Building', short: 'MB', cat: 'academic', levels: 4, style: 'heritage', sign: 'MAIN BUILDING', desc: 'MB — the original block that started it all in 1984. Admin offices, the Chancellor’s office and the busiest notice boards on campus.' },
   r20994538: { name: 'G. D. Naidu Block', short: 'GDN', cat: 'academic', levels: 5, style: 'academic', sign: 'G.D. NAIDU BLOCK', desc: 'GDN, named after the “Edison of India”. Mechanical and civil labs, plus a stream of shops and xerox counters tucked along its western edge.' },

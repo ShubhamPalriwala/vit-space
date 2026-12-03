@@ -27,7 +27,7 @@ export function describe(b) {
   return { meta, style, levels, name: meta.name || b.name || '', canopy: kind === 'roof', tank: kind === 'storage_tank' || kind === 'digester' };
 }
 
-function wallsGeo(pts, y0, y1, tileW, tileH, holes = []) {
+function wallsGeo(pts, y0, y1, tileW, tileH, holes = [], tint = null) {
   const pos = [], uv = [], nor = [];
   const rings = [pts, ...holes];
   rings.forEach((ring, ri) => {
@@ -55,6 +55,7 @@ function wallsGeo(pts, y0, y1, tileW, tileH, holes = []) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (tint) { const col = new Float32Array(pos.length); for (let i = 0; i < col.length; i += 3) { col[i] = tint[0]; col[i + 1] = tint[1]; col[i + 2] = tint[2]; } g.setAttribute('color', new THREE.BufferAttribute(col, 3)); }
   // ensure facing: flip winding if normal disagrees with triangle orientation
   const p = g.attributes.position, n = g.attributes.normal;
   const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
@@ -102,7 +103,7 @@ function insetPts(pts, d) {
 
 export function buildBuildings(data, scene, roadGrid) {
   const groups = new Map(); // key style|variant → {walls:[], style}
-  const roofs = [], parapets = [], trims = [];
+  const roofs = [], parapets = [], trims = [], plinths = [];
   const colliders = new Grid(30);
   const solids = [];
   const signs = [];
@@ -133,7 +134,11 @@ export function buildBuildings(data, scene, roadGrid) {
     const key = d.style + '|' + variant;
     if (!groups.has(key)) groups.set(key, { style: d.style, variant, geos: [] });
     const tileW = st.bay * BAYS, tileH = st.floor * FLOORS;
-    groups.get(key).geos.push(wallsGeo(b.pts, 0, h, tileW, tileH, b.holes));
+    const TINTS = [[1, 1, 1], [1, 0.97, 0.91], [0.96, 0.97, 1], [1, 0.93, 0.88], [0.95, 0.95, 0.93], [1, 0.98, 0.95]];
+    const tint = TINTS[hashStr(b.id + 'tint') % TINTS.length];
+    groups.get(key).geos.push(wallsGeo(b.pts, 0, h, tileW, tileH, b.holes, tint));
+    // granite plinth band at the foot of the wall
+    if (!b.outside || b.a > 300) plinths.push(wallsGeo(insetPts(b.pts, -0.07), 0, 0.65, 1, 1));
     // parapet
     const par = 0.9;
     parapets.push(wallsGeo(b.pts, h, h + par, 1, 1, b.holes));
@@ -195,12 +200,13 @@ export function buildBuildings(data, scene, roadGrid) {
   for (const { style, variant, geos } of groups.values()) {
     const st = STYLES[style];
     const f = facade(style, st, variant + 1);
-    const m = new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissive, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0, roughness: st.curtain ? 0.35 : 0.85, metalness: st.curtain ? 0.25 : 0 });
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: f.map, emissiveMap: f.emissive, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0, roughness: st.curtain ? 0.35 : 0.85, metalness: st.curtain ? 0.25 : 0 });
     facadeMats.push(m);
     const mesh = new THREE.Mesh(mergeGeometries(geos), m);
     mesh.castShadow = true; mesh.receiveShadow = true;
     scene.add(mesh);
   }
+  if (plinths.length) { const pm = new THREE.Mesh(mergeGeometries(plinths.map(stripUV)), new THREE.MeshStandardMaterial({ color: '#6b655c', roughness: 0.7 })); pm.receiveShadow = true; scene.add(pm); }
   const parMesh = new THREE.Mesh(mergeGeometries(parapets.map(stripUV)), new THREE.MeshStandardMaterial({ color: '#d9cfba', roughness: 0.9 }));
   parMesh.castShadow = true; parMesh.receiveShadow = true; scene.add(parMesh);
   const rt = roofTex();

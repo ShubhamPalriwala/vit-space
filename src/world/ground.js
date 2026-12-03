@@ -36,7 +36,7 @@ export function paintGround(data, ext, px = 2048) {
   }
   for (const a of data.areas.filter((a) => a.outside)) { poly(a.pts); x.fillStyle = AREA_COL[a.kind] || '#aa9'; x.globalAlpha = 0.8; x.fill(); x.globalAlpha = 1; }
   // campus: dry grass and earth
-  for (const B of data.boundary) { poly(B); x.fillStyle = '#9d9a63'; x.fill(); }
+  for (const B of data.boundary) { poly(B); x.fillStyle = '#8f9a5a'; x.fill(); }
   x.save();
   x.beginPath();
   for (const B of data.boundary) B.forEach((p, i) => { const [a, b] = P(p); i ? x.lineTo(a, b) : x.moveTo(a, b); });
@@ -76,7 +76,12 @@ function groundMaterial(map) {
       .replace('#include <map_fragment>', `#include <map_fragment>
         float d1 = texture2D(detail, vWP.xz * 0.35).r;
         float d2 = texture2D(detail, vWP.xz * 0.043).r;
-        diffuseColor.rgb *= 0.55 + 0.9 * mix(d1, d2, 0.45);`);
+        float d3 = texture2D(detail, vWP.xz * 0.0061 + 0.37).r;
+        float d4 = texture2D(detail, vWP.xz * 0.0017 + 0.71).r;
+        diffuseColor.rgb *= 0.55 + 0.9 * mix(d1, d2, 0.45);
+        // large soft patches: sun-bleached and lush areas, so open ground never reads as a flat fill
+        float patchy = smoothstep(0.35, 0.65, d3 * 0.6 + d4 * 0.6 - 0.1);
+        diffuseColor.rgb *= mix(vec3(1.08, 1.03, 0.92), vec3(0.86, 0.95, 0.82), patchy);`);
   };
   return m;
 }

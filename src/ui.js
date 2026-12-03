@@ -18,7 +18,7 @@ export class UI {
     this.timeIdx = 4;
     this.waypoint = null;
     this.toastQ = [];
-    this.mapView = { cx: 0, cz: 60, scale: 0.45 };
+    this.mapView = { cx: 0, cz: 60, scale: 1.0 };
     this.filter = 'all';
     this.interact = null;
     this.bindWelcome();
@@ -183,8 +183,8 @@ export class UI {
 
   // ---------- panels
   panelOpen(id) { return !$(id).hidden; }
-  openPanel(id) { this.closePanels(); $(id).hidden = false; this.player.frozen = true; this.player.keys.clear(); }
-  closePanels() { for (const id of ['map-panel', 'place-card', 'help-panel', ...(this.extraPanels || [])]) { const el = $(id); if (el) el.hidden = true; } this.player.frozen = false; $('world').focus(); }
+  openPanel(id) { this.closePanels(); $(id).hidden = false; document.body.classList.add('panel-open'); this.player.frozen = true; this.player.keys.clear(); }
+  closePanels() { for (const id of ['map-panel', 'place-card', 'help-panel', ...(this.extraPanels || [])]) { const el = $(id); if (el) el.hidden = true; } this.player.frozen = false; document.body.classList.remove('panel-open'); $('world').focus(); }
 
   cycleTime() {
     this.timeIdx = (this.timeIdx + 1) % TIMES.length;
@@ -384,16 +384,24 @@ export class UI {
     // labels
     x.textAlign = 'center'; x.textBaseline = 'middle';
     const dotCol = { academic: '#1f4aa8', 'hostel-men': '#b45309', 'hostel-women': '#be185d', food: '#dc2626', sports: '#15803d', services: '#6b7280', landmark: '#7c3aed' };
-    for (const p of this.places) {
-      if (!this.matchFilter(p)) continue;
+    // labels with simple collision avoidance: important places claim space first
+    const prio = (p) => (p.cat === 'academic' ? 0 : p.cat === 'landmark' ? 1 : p.cat?.startsWith('hostel') ? 2 : p.cat === 'sports' ? 3 : p.cat === 'food' ? 4 : 5) - (p.b?.h > 25 ? 0.5 : 0) - Math.min(0.9, (p.b?.a || 0) / 6000);
+    const taken = [];
+    const sorted = this.places.filter((p) => this.matchFilter(p)).sort((a, b) => prio(a) - prio(b));
+    for (const p of sorted) {
       const [a, c] = W(p.x, p.z);
       if (a < -50 || c < -20 || a > r.width + 50 || c > r.height + 20) continue;
-      const big = p.b && (p.b.h > 20 || p.cat === 'academic');
-      if (!big && scale < 0.7 && p.cat !== 'landmark') { x.fillStyle = dotCol[p.cat] || '#444'; x.beginPath(); x.arc(a, c, 2.5, 0, 7); x.fill(); continue; }
-      x.font = `${big ? 700 : 600} ${big ? 12 : 10.5}px "DM Sans", sans-serif`;
-      const label = scale < 0.6 && p.short ? p.short : p.name;
-      x.lineWidth = 3; x.strokeStyle = 'rgba(255,255,255,.9)'; x.strokeText(label, a, c);
-      x.fillStyle = dotCol[p.cat] || '#222'; x.fillText(label, a, c);
+      const big = p.cat === 'academic' || p.cat === 'landmark';
+      const label = scale < 0.7 && p.short ? p.short : p.name.replace(/^(MH|LH) /, scale < 0.9 ? '' : '$1 ');
+      x.font = `${big ? 700 : 600} ${big ? 12.5 : 11}px "DM Sans", sans-serif`;
+      const tw = x.measureText(label).width + 6, th = 15;
+      const box = [a - tw / 2, c - th / 2, a + tw / 2, c + th / 2];
+      const hit = taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
+      x.fillStyle = dotCol[p.cat] || '#444';
+      if (hit) { x.beginPath(); x.arc(a, c, 2.5, 0, 7); x.fill(); continue; }
+      taken.push(box);
+      x.lineWidth = 3.5; x.strokeStyle = 'rgba(255,255,255,.92)'; x.strokeText(label, a, c);
+      x.fillText(label, a, c);
     }
     if (this.mapSel) { const [a, c] = W(this.mapSel.x, this.mapSel.z); x.strokeStyle = '#f2c14e'; x.lineWidth = 3; x.beginPath(); x.arc(a, c, 16, 0, 7); x.stroke(); }
     if (this.waypoint) { const [a, c] = W(this.waypoint.x, this.waypoint.z); x.fillStyle = '#f2c14e'; x.beginPath(); x.arc(a, c, 6, 0, 7); x.fill(); }
