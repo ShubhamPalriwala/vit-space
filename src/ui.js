@@ -498,7 +498,8 @@ export class UI {
     x.drawImage(src, sx, sy, sw, sh, M, M, pw, ph);
     x.strokeStyle = 'rgba(0,0,0,.12)'; x.lineWidth = 2; x.strokeRect(M, M, pw, ph);
     // caption band
-    const place = this.whereNow || 'VIT Vellore';
+    const pp = this.player.pos, near = this.nearestPlace(pp.x, pp.z, 45);
+    const place = near?.name || this.whereNow || 'VIT Vellore';
     this.postPlace = place;
     const by = H - band + 18;
     x.textBaseline = 'alphabetic';

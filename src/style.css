@@ -374,3 +374,4 @@ body.touch-ui.no-hint .hint { display: none; }
   .toast.in { animation: none; }
   .tour-card { top: calc(142px + var(--safe-t)); }
 }
+@media (pointer: coarse) { .entry-actions .key { display: none; } }

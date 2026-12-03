@@ -58,7 +58,7 @@ const INTRO = {
 const FAMILY = { BCE: 'cs', BCI: 'cs', BAI: 'cs', BDS: 'cs', MIS: 'cs', BIT: 'it', BEC: 'ec', BEE: 'ee', BEI: 'ee', BME: 'me', BCL: 'cl', BCH: 'ch', BBT: 'bt' };
 const ELECTIVES = [c('FRE1001', 'Basic French', '2 0 0 2'), c('GER1001', 'Basic German', '2 0 0 2'), c('JAP1001', 'Japanese for Beginners', '2 0 0 2'), c('ESP1001', 'Spanish for Beginners', '2 0 0 2'), c('MGT1022', 'Lean Start-up Management', '1 0 0 1'), c('HUM1021', 'Ethics and Values', '2 0 0 2')];
 // building code → [lowest floor, highest floor] for believable room numbers
-const ROOMS = { SJT: [1, 8], TT: [1, 7], MB: [1, 3], SMV: [1, 3], GDN: [1, 4], PRP: [1, 7], MGB: [1, 3], CDMM: [1, 3] };
+const ROOMS = { SJT: [1, 8], TT: [1, 7], MB: [1, 3], SMV: [1, 2], GDN: [1, 2], PRP: [1, 7], MGB: [1, 2], CDMM: [1, 3] };
 const HUES = [218, 28, 150, 340, 265, 190, 45, 0, 105, 295, 172, 12];
 const TH_BLOCKS = ['SJT', 'SJT', 'TT', 'TT', 'MB', 'SMV', 'GDN', 'PRP', 'PRP', 'MGB', 'CDMM'];
 const LAB_BLOCKS = { CSE: ['SJT', 'SJT', 'TT', 'PRP'], ITE: ['SJT', 'TT'], SWE: ['SJT', 'PRP'], ECE: ['TT', 'SJT'], EEE: ['TT', 'SMV'], EIE: ['TT'], MEE: ['GDN'], CLE: ['GDN', 'SMV'], CHE: ['CDMM', 'SMV'], BIT: ['CDMM', 'SMV'], MAT: ['SJT', 'TT'], PHY: ['SMV', 'TT'], CHY: ['SMV'] };

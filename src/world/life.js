@@ -206,7 +206,7 @@ export function makeReg(r) {
 }
 
 const HI = [
-  'CAT-1 is next week da, have you started?', 'FFCS slot clash again. Why is every theory slot at 8 AM?', 'Gazebo or Foodys?',
+  'CAT-1 is next week da, have you started?', 'FFCS slot clash again. Why is every theory slot at 8 AM?', 'Foodys or Darling?',
   'Proxy for me in L31? Just kidding. Mostly.', '75% attendance or bust, machan.', 'DA due at 11:59 tonight. As always.',
   'Lift queue at SJT is unreal today.', 'Battery car or walk to SJT?', 'Mess food was actually decent today!',
   'Night canteen at 11?', 'Anyone have the slides for this module?', 'Let\'s grab a Nescafe before lab.', 'FAT timetable is out. Pain.',
@@ -397,6 +397,23 @@ export default async function life(ctx) {
     }
   }
 
+  // the SJT lift queue: a line of students outside the SJT entrance before the 8 a.m. theory slot (7:45–8:15 IST)
+  const QUEUE_ON = (h) => h >= 7.75 && h < 8.25;
+  {
+    const sjtB = world.places.find((q) => q.short === 'SJT')?.b;
+    const en = sjtB?.entrance;
+    const [ex, ez, qnx, qnz] = en ? [en.mx, en.mz, en.nx, en.nz] : [432, 140, 0.61, 0.79];
+    const QN = quality < 0.8 ? 6 : 9;
+    for (let k = 0; k < QN && si < N - 30; k++, si++) {
+      const st = S[si];
+      // single file along the façade (towards the far end of the portico), each one facing the person ahead
+      const d = 2.2 + (R() - 0.5) * 0.25, t = 1.5 + k * 0.8;
+      [st.x, st.z] = world.collide(ex + qnx * d + qnz * t, ez + qnz * d - qnx * t, 0.25);
+      st.h = Math.atan2(-qnz, qnx) + (R() - 0.5) * 0.4;
+      st.kind = 'queue'; st.pose = 0; st.amp = 0.04; st.local = false;
+    }
+  }
+
   const left = (e, dir) => (dir ? [-e.uz, e.ux] : [e.uz, -e.ux]); // left of travel direction
   const dirOf = (e, dir) => (dir ? [-e.ux, -e.uz] : [e.ux, e.uz]);
   function placeOnEdge(st, e, dir, s) {
@@ -474,6 +491,7 @@ export default async function life(ctx) {
     for (const st of S) {
       if (st.kind === 'walk') { st.on = st.rank < PH.act; if (st.on) spawn(st); }
       else if (st.kind === 'sit') st.on = h > 7 && h < 21.5;
+      else if (st.kind === 'queue') st.on = QUEUE_ON(h);
       else st.on = h > 7.5 && h < 22.5;
     }
   }
@@ -661,7 +679,8 @@ export default async function life(ctx) {
     if (lastH == null || Math.abs(((((h - lastH) % 24) + 36) % 24) - 12) > 1) { redistribute(h); lastH = h; }
     else if (frame % 120 === 0) { // drift with the clock: re-roll goals, toggle who is out
       PH = phaseOf(h); W = hotW();
-      for (const st of S) if (st.kind === 'walk') {
+      for (const st of S) if (st.kind === 'queue') st.on = QUEUE_ON(h);
+      else if (st.kind === 'walk') {
         const on = st.rank < PH.act;
         if (on && !st.on) { st.on = true; spawn(st); } else if (!on && st.on) st.on = false;
       }
@@ -716,7 +735,7 @@ export default async function life(ctx) {
       const slot = nVis++;
       if (slotOwner[slot] !== st.i) { slotOwner[slot] = st.i; applyLook(crowd, slot, st.look); }
       crowd.place(slot, st.x, 0, st.z, st.h);
-      crowd.pose(slot, st.ph, st.kind === 'walk' ? st.amp : st.kind === 'stand' ? 0.05 : 0, st.pose);
+      crowd.pose(slot, st.ph, st.kind === 'walk' ? st.amp : st.kind === 'sit' ? 0 : 0.05, st.pose);
     }
     crowd.mesh.count = nVis;
     crowd.commit();
