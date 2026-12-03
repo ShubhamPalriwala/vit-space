@@ -278,9 +278,11 @@ export default async function ({ scene, world, data, ui }) {
   const bogie = new THREE.BoxGeometry(2.4, 0.7, 3.2);
   const under = mergeGeometries([bogie.clone().translate(0, 0.55, 8.2), bogie.clone().translate(0, 0.55, -8.2), new THREE.BoxGeometry(2.6, 0.5, 18).translate(0, 0.85, 0)]);
   const liveries = [coachTex('#9b2c2c', '#e6e1d6', '#3a3a3a'), coachTex('#2f4f8f', '#e3c35a', '#3a3a3a'), coachTex('#7a2230', '#d8d2c4', '#2e2e2e')];
+  // only the windows glow at night
+  const winMask = (() => { const c = document.createElement('canvas'); c.width = 512; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 512, 64); x.fillStyle = '#fff'; for (let i = 0; i < 16; i++) x.fillRect(20 + i * 30, 16, 20, 16); const t = new THREE.CanvasTexture(c); return t; })();
   const maxCars = 24;
   const trainsets = liveries.map((tex) => {
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0.15, emissive: '#ffd9a0', emissiveIntensity: 0 });
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0.15, emissive: '#ffd9a0', emissiveMap: winMask, emissiveIntensity: 0 });
     const im = new THREE.InstancedMesh(coachGeo, mat, maxCars); im.count = 0; im.castShadow = true; im.frustumCulled = false; scene.add(im);
     const um = new THREE.InstancedMesh(under, new THREE.MeshStandardMaterial({ color: '#202020', roughness: 0.8 }), maxCars); um.count = 0; um.frustumCulled = false; scene.add(um);
     return { im, um, mat };
@@ -403,7 +405,7 @@ export default async function ({ scene, world, data, ui }) {
           closest = Math.min(closest, Math.hypot(tmp.x - px, tmp.z - pz));
         }
       }
-      trainsets.forEach((s, i) => { s.im.count = s.um.count = Math.min(maxCars, counts[i]); s.im.instanceMatrix.needsUpdate = s.um.instanceMatrix.needsUpdate = true; s.mat.emissiveIntensity = f.night * 0.5; });
+      trainsets.forEach((s, i) => { s.im.count = s.um.count = Math.min(maxCars, counts[i]); s.im.instanceMatrix.needsUpdate = s.um.instanceMatrix.needsUpdate = true; s.mat.emissiveIntensity = f.night * 1.4; });
       headLight.emissiveIntensity = 0.5 + f.night * 2;
       if (rumble) rumble.gain.value += ((muted() ? 0 : Math.max(0, 0.6 * (1 - closest / 260))) - rumble.gain.value) * Math.min(1, dt * 3);
       if (ac && document.hidden && ac.state === 'running') ac.suspend(); else if (ac && !document.hidden && ac.state === 'suspended') ac.resume();

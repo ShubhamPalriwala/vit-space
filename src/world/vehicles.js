@@ -16,24 +16,49 @@ const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const wheel = (r, w) => new THREE.CylinderGeometry(r, r, w, 10).rotateZ(Math.PI / 2);
 
 /* ------------------------------------------------------------------ models (all face +z) */
-function batteryCarGeo() {
+// VIT campus shuttle: a white-and-blue minibus with open side windows (packed, as students describe it), the door on
+// the kerb (+x, India keeps left) side up front and the driver on the right. ~7.2 m × 2.2 m × 2.75 m.
+const SH_L = 3.6, SH_W = 1.1, SH_FLOOR = 0.75;
+function shuttleGeo() {
   const P = [], p = (g, slot, at, rot) => P.push(rigPart(g, slot, 0, 0, { at, rot }));
-  p(box(1.36, 0.22, 3.5), 0, [0, 0.44, 0]);
-  p(box(1.38, 0.09, 3.52), 1, [0, 0.33, 0]);
-  p(box(1.3, 0.5, 0.55), 0, [0, 0.8, 1.48]);
-  p(box(1.32, 0.07, 0.57), 1, [0, 0.66, 1.48]);
-  p(box(1.36, 0.24, 0.14), CHASSIS, [0, 0.44, -1.8]);
-  for (const x of [-0.62, 0.62]) for (const z of [-1.15, 1.15]) p(wheel(0.24, 0.18), TYRE, [x, 0.24, z]);
-  // benches: driver row and middle row face forward, last row faces back
-  for (const [zc, zb] of [[0.72, 0.48], [-0.1, -0.34], [-1.02, -0.78]]) { p(box(1.24, 0.1, 0.44), SEAT, [0, 0.6, zc]); p(box(1.24, 0.42, 0.07), SEAT, [0, 0.86, zb]); }
-  for (const x of [-0.645, 0.645]) for (const z of [1.25, -0.56, -1.72]) p(box(0.05, 1.42, 0.05), 0, [x, 1.25, z]);
-  p(box(1.5, 0.07, 3.75), 0, [0, 2.0, -0.22]);
-  p(box(1.52, 0.17, 3.77), 1, [0, 1.89, -0.22]);
-  p(box(1.24, 0.72, 0.03), GLASS, [0, 1.38, 1.25], [-0.1, 0, 0]);
-  p(new THREE.TorusGeometry(0.15, 0.02, 4, 12), DARK, [-0.3, 1.05, 1.05], [-1.0, 0, 0]);
-  for (const x of [-0.42, 0.42]) { p(box(0.2, 0.1, 0.04), HEAD, [x, 0.86, 1.77]); p(box(0.14, 0.08, 0.04), TAIL, [x * 1.3, 0.48, -1.88]); }
+  const D0 = 2.0, D1 = 2.95; // door opening (z) on the +x side
+  p(box(2.2, 0.32, 7.1), 1, [0, 0.6, 0]); // blue skirt / chassis
+  p(box(2.1, 0.06, 7.0), DARK, [0, SH_FLOOR - 0.02, 0]); // floor
+  for (const x of [-0.98, 0.98]) for (const z of [2.35, -2.35]) p(wheel(0.4, 0.26), TYRE, [x, 0.4, z]);
+  // lower side panels (window sill at 1.5 m), the +x side split around the door
+  p(box(0.06, 0.76, 7.1), 0, [-1.07, 1.12, 0]);
+  p(box(0.06, 0.76, SH_L + D0), 0, [1.07, 1.12, (D0 - SH_L) / 2]);
+  p(box(0.06, 0.76, SH_L - D1), 0, [1.07, 1.12, (D1 + SH_L) / 2]);
+  p(box(0.07, 0.1, 7.12), 1, [-1.075, 1.55, 0]); // belt stripe
+  p(box(0.07, 0.1, SH_L + D0), 1, [1.075, 1.55, (D0 - SH_L) / 2]);
+  p(box(0.07, 0.1, SH_L - D1), 1, [1.075, 1.55, (D1 + SH_L) / 2]);
+  // pillars between the open windows
+  for (const z of [3.45, 2.2, 1.0, -0.2, -1.4, -2.6, -3.45]) p(box(0.07, 0.86, 0.12), 0, [-1.07, 2.03, z]);
+  for (const z of [3.45, D1, D0, 1.0, -0.2, -1.4, -2.6, -3.45]) p(box(0.07, 0.86, 0.12), 0, [1.07, 2.03, z]);
+  for (const x of [-1.08, 1.08]) p(box(0.03, 0.03, 6.9), CHROME, [x, 1.85, 0]); // window bar
+  p(box(0.035, 1.6, 0.035), CHROME, [1.0, 1.55, D0 + 0.08]); // door grab pole
+  // roof band + roof
+  p(box(2.22, 0.34, 7.16), 0, [0, 2.58, 0]);
+  p(box(2.24, 0.07, 7.18), 1, [0, 2.44, 0]);
+  p(box(2.0, 0.08, 6.6), 0, [0, 2.78, -0.1]);
+  // front: lower panel, windscreen, bumper; rear: panel, window, bumper
+  p(box(2.2, 0.95, 0.08), 0, [0, 0.93, 3.56]);
+  p(box(2.1, 0.92, 0.05), GLASS, [0, 1.9, 3.53], [-0.06, 0, 0]);
+  p(box(2.24, 0.2, 0.12), DARK, [0, 0.5, 3.62]);
+  p(box(2.2, 2.0, 0.08), 0, [0, 1.6, -3.56]);
+  p(box(1.7, 0.55, 0.03), GLASS, [0, 2.0, -3.61]);
+  p(box(2.24, 0.2, 0.12), DARK, [0, 0.5, -3.62]);
+  p(box(0.36, 0.06, 0.9), DARK, [1.0, 0.42, (D0 + D1) / 2]); // footboard
+  // seats (one each side per row), dashboard and steering wheel
+  for (const z of SH_ROWS) for (const x of [-0.62, 0.62]) { p(box(0.52, 0.1, 0.44), SEAT, [x, 1.15, z]); p(box(0.52, 0.5, 0.06), SEAT, [x, 1.45, z - 0.24]); }
+  p(box(0.52, 0.1, 0.44), SEAT, [-0.55, 1.15, 2.75]);
+  p(box(2.0, 0.3, 0.4), DARK, [0, 1.3, 3.3]);
+  p(new THREE.TorusGeometry(0.17, 0.025, 4, 12), DARK, [-0.55, 1.55, 3.05], [-1.1, 0, 0]);
+  for (const x of [-0.3, 0.3]) p(box(0.04, 0.04, 5.6), CHROME, [x, 2.36, -0.3]); // grab rails
+  for (const x of [-0.75, 0.75]) { p(box(0.3, 0.14, 0.04), HEAD, [x, 0.95, 3.61]); p(box(0.18, 0.26, 0.04), TAIL, [x * 1.2, 1.0, -3.61]); }
   return rigMerge(P);
 }
+const SH_ROWS = [1.35, 0.55, -0.25, -1.05, -1.85, -2.65];
 function busGeo() {
   const P = [], p = (g, slot, at) => P.push(rigPart(g, slot, 0, 0, { at }));
   p(box(2.5, 1.15, 10.6), 0, [0, 1.0, 0]);
@@ -110,20 +135,29 @@ function decalAtlas() {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
   const x = c.getContext('2d');
   const F = '"DM Sans", system-ui, sans-serif';
-  // A (0,0)-(512,256): roof of the battery car
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  // A (0,0)-(512,256): shuttle roof
   x.fillStyle = '#f7f7f4'; x.fillRect(0, 0, 512, 256);
-  x.strokeStyle = '#178a4a'; x.lineWidth = 14; x.strokeRect(10, 10, 492, 236);
-  x.fillStyle = '#1f4aa8'; x.font = `800 150px ${F}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('VIT', 256, 136);
-  // B (0,256)-(1024,320): battery-car roof fascia strip
-  x.fillStyle = '#178a4a'; x.fillRect(0, 256, 1024, 64);
-  x.fillStyle = '#fff'; x.font = `800 44px ${F}`; x.fillText('VIT', 300, 290); x.fillText('VIT', 724, 290);
-  x.font = `600 22px ${F}`; x.fillText('battery car  ·  please hold the rail', 512, 291);
-  // C (512,0)-(1024,128): battery-car front board
-  x.fillStyle = '#178a4a'; x.fillRect(512, 0, 512, 128);
-  x.fillStyle = '#fff'; x.font = `800 92px ${F}`; x.fillText('VIT', 768, 68);
-  // E (512,128)-(1024,256): bus destination board
-  x.fillStyle = '#111'; x.fillRect(512, 128, 512, 128);
-  x.fillStyle = '#ffb21e'; x.font = `700 62px ${F}`; x.fillText('VIT  CAMPUS', 768, 194);
+  x.strokeStyle = '#1f4aa8'; x.lineWidth = 14; x.strokeRect(10, 10, 492, 236);
+  x.fillStyle = '#1f4aa8'; x.font = `800 120px ${F}`; x.fillText('VIT', 256, 108);
+  x.font = `800 46px ${F}`; x.fillText('CAMPUS SHUTTLE', 256, 196);
+  // C (512,0)-(1024,80): amber LED destination board
+  x.fillStyle = '#121212'; x.fillRect(512, 0, 512, 80);
+  x.fillStyle = '#ffb21e'; x.font = `700 54px "JetBrains Mono", ui-monospace, monospace`; x.fillText('VIT SHUTTLE', 768, 42);
+  // E (512,80)-(1024,176): VIT bus destination board
+  x.fillStyle = '#111'; x.fillRect(512, 80, 512, 96);
+  x.fillStyle = '#ffb21e'; x.font = `700 58px ${F}`; x.fillText('VIT  CAMPUS', 768, 130);
+  // Q (512,176)-(592,256): the UPI QR sticker by the door (a pattern, not a real code)
+  x.fillStyle = '#fff'; x.fillRect(512, 176, 80, 80);
+  const qr = rng(77);
+  x.fillStyle = '#111';
+  for (let i = 0; i < 13; i++) for (let j = 0; j < 11; j++) if (qr() < 0.5) x.fillRect(518 + i * 5, 181 + j * 5, 5, 5);
+  for (const [a, b] of [[518, 181], [568, 181], [518, 221]]) { x.fillRect(a, b, 18, 18); x.fillStyle = '#fff'; x.fillRect(a + 3, b + 3, 12, 12); x.fillStyle = '#111'; x.fillRect(a + 6, b + 6, 6, 6); }
+  x.fillStyle = '#1f4aa8'; x.font = `800 13px ${F}`; x.fillText('UPI · ₹20', 552, 247);
+  // B (0,256)-(1024,320): shuttle side band
+  x.fillStyle = '#1f4aa8'; x.fillRect(0, 256, 1024, 64);
+  x.fillStyle = '#fff'; x.font = `800 40px ${F}`; x.fillText('VIT', 70, 290); x.fillText('VIT', 954, 290);
+  x.font = `700 25px ${F}`; x.fillText('CAMPUS SHUTTLE  ·  ₹20 ANY STOP  ·  UPI / CASH', 512, 291);
   // D (0,320)-(1024,448): bus side livery
   x.fillStyle = '#ffffff'; x.fillRect(0, 320, 1024, 128);
   x.fillStyle = '#1f4aa8'; x.font = `800 96px ${F}`; x.textAlign = 'left'; x.fillText('VIT', 20, 388);
@@ -226,13 +260,35 @@ class Path {
   }
 }
 
-/* ------------------------------------------------------------------ battery-car routes */
-const BC_ROUTES = [
-  { name: 'Gate ⇄ TT ⇄ SJT ⇄ PRP', cars: 4, stops: [['Main Gate', -463, 355], ['SMV · Foodys', -250, 345], ['Technology Tower', -79, 190], ['Silver Jubilee Tower', 395, 130], ['Pearl Research Park', 659, 110]] },
-  { name: 'Gate ⇄ Men\'s Hostels', cars: 3, stops: [['Main Gate', -463, 355], ['Library · Woodys', -330, 252], ['Main Subway', -207, 70], ['J · H Block', -200, -60], ['D · E Block', -60, -90]] },
+/* ------------------------------------------------------------------ shuttle stops & routes */
+// Campus shuttle stops as marked on the Office of Students' Welfare campus map (vit.ac.in/files/Campus-Map.jpg),
+// mapped into world metres. Fixed fare ₹20 (UPI QR or cash). details.js can import this list for its stop signs.
+export const SHUTTLE_STOPS = {
+  gate: ['Main Gate', -456, 365],
+  foodys: ['Foodys · LH A Block', -179, 344],
+  woodys: ['Woodys Parking', -241, 213],
+  tt: ['TT · LH C Block', -63, 74],
+  sjt: ['SJT · LH Office', 307, 14],
+  prp: ['PRP', 659, -55],
+  mgb: ['MGB · Madras Café', 819, -99],
+  chill: ['Chillout Plaza', 418, -176],
+  qp: ['MH Q · P Block', 442, -285],
+  enzo: ['MH Office · Enzo', -109, -62],
+  hblock: ['MH H Block', -346, -12],
+};
+const ST = SHUTTLE_STOPS;
+export const SHUTTLE_ROUTES = [
+  { name: 'MH H Block ⇄ Main Gate', cars: 3, stops: [ST.hblock, ST.enzo, ST.woodys, ST.foodys, ST.gate] },
+  { name: 'Main Gate ⇄ TT ⇄ SJT ⇄ PRP', cars: 3, stops: [ST.gate, ST.foodys, ST.tt, ST.sjt, ST.prp] },
+  { name: 'Chillout Plaza ⇄ PRP ⇄ MGB', cars: 2, stops: [ST.qp, ST.chill, ST.prp, ST.mgb] },
 ];
-const SEATS = [[-0.3, 0.72, 0], [0.3, 0.72, 0], [-0.4, -0.1, 0], [0, -0.1, 0], [0.4, -0.1, 0], [-0.4, -1.02, Math.PI], [0, -1.02, Math.PI], [0.4, -1.02, Math.PI]];
-const SEAT_Y = 0.2;
+export const SHUTTLE_FARE = 20;
+// [x, z, heading offset, pose (0 stand, 2 seated), y]: driver, the conductor ("shuttle anna"), 12 seats, 4 standing
+const SEATS = [[-0.55, 2.75, 0, 2], [0.5, 1.72, Math.PI / 2, 0]];
+for (const z of SH_ROWS) for (const x of [-0.62, 0.62]) SEATS.push([x, z, 0, 2]);
+for (const [z, a] of [[1.0, 1], [0.1, -1], [-0.8, 1], [-1.7, -1]]) SEATS.push([0.02, z, (a * Math.PI) / 2, 0]);
+const DOOR = [1.0, 2.47]; // where you stand when you ride: on the footboard, holding the pole
+const PAX_Y = [SH_FLOOR, 0, SH_FLOOR - 0.02];
 
 export default async function vehicles(ctx) {
   const { scene, world, data, camera, ui, player } = ctx;
@@ -271,7 +327,7 @@ export default async function vehicles(ctx) {
     for (let k = 1; k < 8; k++) { const t = ta + (sgn * Math.PI * k) / 8; out.push([c[0] + Math.cos(t) * LANE, c[1] + Math.sin(t) * LANE]); }
     return out;
   }
-  const routes = BC_ROUTES.map((def) => {
+  const routes = SHUTTLE_ROUTES.map((def) => {
     const ids = def.stops.map(([, x, z]) => nearNode(x, z));
     let nodes = [];
     for (let i = 0; i < ids.length - 1; i++) { const seg = dijkstra(ids[i], ids[i + 1]); nodes = nodes.concat(nodes.length ? seg.slice(1) : seg); }
@@ -293,35 +349,32 @@ export default async function vehicles(ctx) {
         let bi = i0, bd = Infinity;
         for (let i = i0; i < i1; i++) { const d = (loop[i][0] - nx[nn]) ** 2 + (loop[i][1] - nz[nn]) ** 2; if (d < bd) { bd = d; bi = i; } }
         const s = path.s[bi];
-        if (!stops.some((q) => Math.abs(q.s - s) < 25)) stops.push({ name, s });
+        if (!stops.some((q) => Math.abs(q.s - s) < 25)) { const at = path.at(s, [0, 0]); stops.push({ name, s, x: at[0], z: at[1] }); }
       }
     });
     stops.sort((a, b) => a.s - b.s);
     return { def, path, stops };
   }).filter(Boolean);
 
-  /* ---------- battery cars */
+  /* ---------- shuttles */
   const nCars = routes.reduce((n, r) => n + r.def.cars, 0);
-  const bcMats = rigMaterials('bcar', NO_RIG, FIXED, { rough: 0.55 });
-  const bc = new RigCrowd(batteryCarGeo(), bcMats, nCars);
-  for (let i = 0; i < nCars; i++) { bc.color(i, 0, '#f4f5f1'); bc.color(i, 1, '#178a4a'); }
+  const bcMats = rigMaterials('shuttle', NO_RIG, FIXED, { rough: 0.5 });
+  const bc = new RigCrowd(shuttleGeo(), bcMats, nCars);
+  for (let i = 0; i < nCars; i++) { bc.color(i, 0, '#f4f5f1'); bc.color(i, 1, '#1f4aa8'); }
   scene.add(bc.mesh);
   const atlas = decalAtlas();
   const decalMat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 });
-  const bcDecalGeo = (() => {
-    const parts = [
-      decalQuad(3.3, 1.3, [0, 0, 512, 256], [0, 2.04, -0.22], Math.PI / 2, -Math.PI / 2),
-      decalQuad(3.6, 0.15, [0, 256, 1024, 320], [0.762, 1.89, -0.22], Math.PI / 2),
-      decalQuad(3.6, 0.15, [0, 256, 1024, 320], [-0.762, 1.89, -0.22], -Math.PI / 2),
-      decalQuad(0.86, 0.22, [512, 0, 1024, 128], [0, 2.16, 1.6]),
-      decalQuad(0.86, 0.22, [512, 0, 1024, 128], [0, 2.16, 1.58], Math.PI),
-    ];
-    return mergeSimple(parts);
-  })();
+  const bcDecalGeo = mergeSimple([
+    decalQuad(6.2, 1.9, [0, 0, 512, 256], [0, 2.825, -0.1], Math.PI / 2, -Math.PI / 2),
+    decalQuad(1.9, 0.27, [512, 0, 1024, 80], [0, 2.6, 3.585]),
+    decalQuad(1.9, 0.27, [512, 0, 1024, 80], [0, 2.6, -3.585], Math.PI),
+    decalQuad(6.4, 0.4, [0, 256, 1024, 320], [-1.105, 1.12, 0], -Math.PI / 2),
+    decalQuad(4.9, 0.38, [0, 256, 1024, 320], [1.105, 1.12, -0.95], Math.PI / 2),
+    decalQuad(0.34, 0.34, [512, 176, 592, 256], [1.105, 1.22, 1.72], Math.PI / 2),
+  ]);
   const bcDecal = new THREE.InstancedMesh(bcDecalGeo, decalMat, nCars);
   bcDecal.frustumCulled = false; bcDecal.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   scene.add(bcDecal);
-  // little sign posts on the roof for the front board
   const cars = [];
   for (const rt of routes) for (let k = 0; k < rt.def.cars; k++) {
     const s = (rt.path.L * k) / rt.def.cars + R() * 20;
@@ -330,18 +383,32 @@ export default async function vehicles(ctx) {
     cars.push(car);
   }
   const routeCars = routes.map((rt) => cars.filter((c) => c.rt === rt)); // re-sorted in place each frame
-  // passengers (and drivers) are ordinary instanced students sitting on the benches
-  const pax = makeStudentCrowd(nCars * SEATS.length, 'student');
+  // Passengers, drivers, conductors and the auto-stand drivers are ordinary instanced students. Only shuttles near
+  // the camera get people: identities are packed into the first instance slots each frame and mesh.count trims the rest.
+  const N_SEAT = nCars * SEATS.length, AUTO_N = 5, AUTO_MEN = 4;
+  const nPax = N_SEAT + AUTO_MEN;
+  const pax = makeStudentCrowd(nPax, 'student');
   scene.add(pax.mesh);
-  for (let i = 0; i < nCars * SEATS.length; i++) {
-    const r = rng(hashStr('pax' + i));
-    const look = randomLook(r, i % SEATS.length === 0 ? false : undefined);
-    if (i % SEATS.length === 0) { look.shirt = '#e7e4da'; look.pants = '#3b3b3b'; look.bag = null; }
-    applyLook(pax, i, look);
+  const paxLook = [];
+  for (let i = 0; i < N_SEAT; i++) {
+    const r = rng(hashStr('pax' + i)), k = i % SEATS.length;
+    const look = randomLook(r, k < 2 ? false : undefined);
+    if (k === 0) { look.shirt = '#dcd6c4'; look.pants = '#3b3b3b'; look.bag = null; look.specs = false; } // driver
+    if (k === 1) { look.shirt = '#8fb3d9'; look.pants = '#26324a'; look.bag = '#6b4a2b'; } // shuttle anna, cash bag
+    paxLook.push(look);
   }
+  const slotOwner = new Int32Array(nPax).fill(-1);
+  let nPaxVis = 0;
+  const paxPut = (id, x, y, z, h, ph, amp, pose) => {
+    const slot = nPaxVis++;
+    if (slotOwner[slot] !== id) { slotOwner[slot] = id; applyLook(pax, slot, paxLook[id]); }
+    pax.place(slot, x, y, z, h); pax.pose(slot, ph, amp, pose);
+  };
+  // "usually packed": near-full in the morning and evening rush, busy all day, nearly empty at night
   const fillSeats = (car, h) => {
-    const busy = h > 7 && h < 22 ? 0.25 + R() * 0.6 : 0.1;
-    car.occ = 1; for (let k = 1; k < SEATS.length; k++) if (R() < busy) car.occ |= 1 << k;
+    const rush = (h > 7.4 && h < 9.6) || (h > 16.4 && h < 19.6);
+    const busy = h > 7 && h < 21.5 ? (rush ? 0.8 + R() * 0.2 : 0.45 + R() * 0.4) : 0.06;
+    car.occ = 3; for (let k = 2; k < SEATS.length; k++) if (R() < (SEATS[k][3] === 0 ? busy * busy : busy)) car.occ |= 1 << k;
   };
 
   /* ---------- buses at the VIT bus stop on Katpadi Road */
@@ -446,7 +513,7 @@ export default async function vehicles(ctx) {
   const bikeMats = rigMaterials('tbike', NO_RIG, FIXED, { rough: 0.5 });
   const meshes = {
     car: new RigCrowd(carGeo(), carMats, Math.max(1, byType.car.length)),
-    auto: new RigCrowd(autoGeo(), autoMats, Math.max(1, byType.auto.length)),
+    auto: new RigCrowd(autoGeo(), autoMats, byType.auto.length + AUTO_N),
     bike: new RigCrowd(bikeGeo(), bikeMats, Math.max(1, byType.bike.length)),
   };
   for (const m of Object.values(meshes)) scene.add(m.mesh);
@@ -459,14 +526,55 @@ export default async function vehicles(ctx) {
     else if (v.type === 'auto') { m.color(i, 0, pick(SHIRTS)); m.color(i, 1, R() < 0.85 ? '#f2c40f' : '#e9b80c'); m.color(i, 2, R() < 0.8 ? '#1b1b1b' : '#23402c'); }
     else { m.color(i, 0, pick(SHIRTS)); m.color(i, 1, pick(['#1d1f22', '#a8221d', '#f1f1ee', '#21478c', '#6b7076', '#2e6b3a'])); m.color(i, 2, pick(['#111', '#f1f1ee', '#a8221d', '#21478c', '#e0a400'])); m.color(i, 3, pick(['#1d2433', '#2c3e5c', '#3b3b3b', '#6b5b45'])); }
   }
+  /* ---------- the auto stand outside the Main Gate ("auto mafia": ₹300 to Katpadi, no meter, no Rapido) */
+  const standPose = [], standMen = [];
+  {
+    const gate = world.places.find((q) => q.name === 'Main Gate') || { x: -491, z: 392 };
+    let best = null, bd = -1;
+    for (const rd of [...data.context.roads, ...data.roads]) {
+      if (rd.type !== 'primary' && rd.type !== 'secondary') continue;
+      for (let i = 1; i < rd.pts.length; i++) {
+        const a = rd.pts[i - 1], q = rd.pts[i], c = closestOnSeg(gate.x - 22, gate.z + 25, a[0], a[1], q[0], q[1]);
+        const dd = Math.sqrt(c[3]);
+        if (dd > 30) continue;
+        const dg = Math.hypot(c[0] - gate.x, c[1] - gate.z); // the carriageway farther from the gate
+        if (dg > bd) { bd = dg; const L = Math.hypot(q[0] - a[0], q[1] - a[1]) || 1; best = { c, w: rd.w || 10, dx: (q[0] - a[0]) / L, dz: (q[1] - a[1]) / L }; }
+      }
+    }
+    if (best) {
+      let { dx, dz } = best;
+      if (dx > 0) { dx = -dx; dz = -dz; } // run the row west, towards Katpadi
+      let nxx = -dz, nzz = dx;
+      if ((best.c[0] - gate.x) * nxx + (best.c[1] - gate.z) * nzz < 0) { nxx = -nxx; nzz = -nzz; } // away from the gate
+      const off = best.w / 2 + 2.3;
+      for (let k = 0; k < AUTO_N; k++) {
+        const x = best.c[0] + dx * (2 + k * 2.9) + nxx * off, z = best.c[1] + dz * (2 + k * 2.9) + nzz * off;
+        standPose.push([x, z, Math.atan2(-nxx, -nzz) + 0.5]);
+        world.addCircleCollider(x, z, 1.1);
+        if (k < AUTO_MEN) standMen.push({ x: x + nxx * 1.9 + dx * 1.3, z: z + nzz * 1.9 + dz * 1.3, h: Math.atan2(-nxx, -nzz) + (R() - 0.5) * 0.8, ph: R() * 6 });
+      }
+    }
+  }
+  standPose.forEach(([x, z, h], k) => {
+    const i = byType.auto.length + k, m = meshes.auto;
+    m.color(i, 0, pick(['#b8a27a', '#c7b28a', '#a89470'])); m.color(i, 1, '#f2c40f'); m.color(i, 2, k % 3 === 2 ? '#23402c' : '#1b1b1b');
+    m.place(i, x, 0, z, h);
+  });
+  standMen.forEach((mn, k) => {
+    const look = randomLook(rng(hashStr('auto-anna' + k)), false);
+    look.shirt = ['#b8a27a', '#c7b28a', '#a89470', '#bfa77f'][k]; look.pants = ['#efece2', '#3b3b3b', '#efece2', '#4a4036'][k]; look.bag = null;
+    paxLook.push(look); mn.id = N_SEAT + k;
+  });
+
   // number plates: one atlas, one instanced quad mesh
   const plateList = [];
   for (const v of all) { v.text = tnPlate(R); v.yellow = R() < v.T.yellow; v.atlasIdx = plateList.length; plateList.push({ text: v.text, yellow: v.yellow }); }
   const busPlates = busPose.map(() => { plateList.push({ text: tnPlate(R), yellow: true }); return plateList.length - 1; });
+  const standPlates = standPose.map(() => { plateList.push({ text: tnPlate(R), yellow: true }); return plateList.length - 1; });
   const plateTex = plateAtlas(plateList.slice(0, PLATE_COLS * PLATE_ROWS));
   let nPlateQuads = 0;
   for (const v of all) nPlateQuads += v.T.plates.length;
-  nPlateQuads += busPose.length * 2;
+  nPlateQuads += busPose.length * 2 + standPose.length;
   const plateGeo = new THREE.PlaneGeometry(0.52, 0.125);
   const plateUv = new THREE.InstancedBufferAttribute(new Float32Array(nPlateQuads * 2), 2);
   plateGeo.setAttribute('iUv', plateUv);
@@ -484,6 +592,7 @@ export default async function vehicles(ctx) {
     let q = 0;
     for (const v of all) for (let k = 0; k < v.T.plates.length; k++) { const c = plateCell(v.atlasIdx % (PLATE_COLS * PLATE_ROWS)); plateUv.setXY(q++, c[0], c[1]); }
     busPose.forEach((_, i) => { const c = plateCell(busPlates[i] % (PLATE_COLS * PLATE_ROWS)); plateUv.setXY(q++, c[0], c[1]); plateUv.setXY(q++, c[0], c[1]); });
+    standPose.forEach((_, i) => { const c = plateCell(standPlates[i] % (PLATE_COLS * PLATE_ROWS)); plateUv.setXY(q++, c[0], c[1]); });
   }
   const PM = plates.instanceMatrix.array;
   function placePlate(q, x, z, h, [ox, oy, oz, rh, sc]) {
@@ -495,8 +604,9 @@ export default async function vehicles(ctx) {
     PM[o + 8] = ss; PM[o + 9] = 0; PM[o + 10] = cc; PM[o + 11] = 0;
     PM[o + 12] = px; PM[o + 13] = oy; PM[o + 14] = pz; PM[o + 15] = 1;
   }
-  const busPlateQ0 = nPlateQuads - busPose.length * 2;
+  const busPlateQ0 = nPlateQuads - busPose.length * 2 - standPose.length;
   busPose.forEach(([x, z, h], i) => { placePlate(busPlateQ0 + i * 2, x, z, h, [0, 0.62, 5.39, 0, 1]); placePlate(busPlateQ0 + i * 2 + 1, x, z, h, [0, 0.66, -5.39, Math.PI, 1]); });
+  standPose.forEach(([x, z, h], i) => placePlate(busPlateQ0 + busPose.length * 2 + i, x, z, h, TYPES.auto.plates[0]));
 
   /* ---------- plate tags + CSS */
   const css = document.createElement('style');
@@ -506,6 +616,7 @@ export default async function vehicles(ctx) {
   const tagsEl = document.getElementById('tags');
   const plateTags = Array.from({ length: 3 }, () => { const el = document.createElement('div'); el.className = 'tag plate'; el.style.display = 'none'; tagsEl?.appendChild(el); return { el, who: null }; });
   const busTagObjs = busPose.map(([x, z, h], i) => ({ x, z, h, text: plateList[busPlates[i]].text, yellow: true, T: { H: 3.1 } }));
+  standPose.forEach(([x, z, h], i) => busTagObjs.push({ x, z, h, text: plateList[standPlates[i]].text, yellow: true, T: { H: 1.8 } }));
 
   /* ---------- riding */
   let ride = null;
