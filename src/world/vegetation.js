@@ -14,7 +14,12 @@ function swayMaterial(params, bark) {
     sh.uniforms.uTime = windUniform;
     sh.uniforms.uBark = uBark;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform vec3 uBark;\nattribute float aTrunk;')
-      .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb = mix(vColor.rgb, uBark, aTrunk);\n#endif').replace(
+      .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n' +
+        // foliage: darker, cooler underside and sunlit top, plus a little per-vertex variegation
+        'float vgH = smoothstep(2.5, 9.5, position.y);\n' +
+        'float vgN = fract(sin(dot(position.xyz, vec3(12.9898, 78.233, 37.719))) * 43758.5453);\n' +
+        'vColor.rgb *= mix(0.58, 1.18, vgH) * (0.9 + 0.2 * vgN);\n' +
+        'vColor.rgb = mix(vColor.rgb, uBark * (0.8 + 0.3 * vgN), aTrunk);\n#endif').replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
        #ifdef USE_INSTANCING
