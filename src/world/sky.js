@@ -1,0 +1,98 @@
+// Sky, sun, moon and the light of a Vellore day. Time is in hours (IST), 0..24.
+import * as THREE from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+
+export class Daylight {
+  constructor(scene, renderer) {
+    this.scene = scene;
+    this.renderer = renderer;
+    this.sky = new Sky();
+    this.sky.scale.setScalar(20000);
+    scene.add(this.sky);
+    const u = this.sky.material.uniforms;
+    u.turbidity.value = 6; u.rayleigh.value = 1.6; u.mieCoefficient.value = 0.006; u.mieDirectionalG.value = 0.82;
+    if (u.cloudCoverage) { u.cloudCoverage.value = 0.35; u.cloudDensity.value = 0.5; u.cloudScale.value = 0.00025; }
+    this.hemi = new THREE.HemisphereLight('#cfe3ff', '#7a6a4c', 0.9);
+    scene.add(this.hemi);
+    this.sun = new THREE.DirectionalLight('#fff3dc', 2.6);
+    this.sun.castShadow = true;
+    const s = this.sun.shadow;
+    s.mapSize.set(2048, 2048);
+    s.camera.left = -90; s.camera.right = 90; s.camera.top = 90; s.camera.bottom = -90;
+    s.camera.near = 10; s.camera.far = 700;
+    s.bias = -0.0004; s.normalBias = 0.6;
+    scene.add(this.sun, this.sun.target);
+    this.fog = new THREE.Fog('#c9d6e2', 250, 2200);
+    scene.fog = this.fog;
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.envScene = new THREE.Scene();
+    this.envSky = new Sky(); this.envSky.scale.setScalar(1000); this.envScene.add(this.envSky);
+    this.lastEnvT = -99;
+    this.sunDir = new THREE.Vector3();
+    this.night = 0;
+    // stars
+    const g = new THREE.BufferGeometry(); const p = [];
+    for (let i = 0; i < 1500; i++) { const v = new THREE.Vector3().randomDirection(); if (v.y < 0.05) v.y = Math.abs(v.y) + 0.05; v.multiplyScalar(9000); p.push(v.x, v.y, v.z); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    this.stars = new THREE.Points(g, new THREE.PointsMaterial({ color: '#ffffff', size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false, depthWrite: false }));
+    scene.add(this.stars);
+    this.moon = new THREE.Mesh(new THREE.SphereGeometry(120, 16, 16), new THREE.MeshBasicMaterial({ color: '#f4f1e6', fog: false, transparent: true }));
+    scene.add(this.moon);
+  }
+
+  // Sun path for Vellore (12.9°N): rises in the east, passes to the south in winter, sets in the west.
+  sunAt(hours) {
+    const t = (hours - 6.1) / (17.9 - 6.1); // 0 at sunrise, 1 at sunset
+    const elev = Math.sin(t * Math.PI) * THREE.MathUtils.degToRad(62) - (t < 0 || t > 1 ? 0.25 : 0);
+    const az = THREE.MathUtils.degToRad(100 + t * 160); // from ESE through S to WSW
+    const e = t < 0 || t > 1 ? -Math.abs(Math.sin(t * Math.PI)) * 0.6 - 0.1 : elev;
+    // x east, z south, y up
+    return new THREE.Vector3(Math.sin(az) * Math.cos(e), Math.sin(e), -Math.cos(az) * Math.cos(e));
+  }
+
+  update(hours, focus) {
+    const d = this.sunAt(hours);
+    this.sunDir.copy(d);
+    const u = this.sky.material.uniforms;
+    u.sunPosition.value.copy(d);
+    const elev = d.y;
+    const day = THREE.MathUtils.smoothstep(elev, -0.08, 0.25);
+    const golden = THREE.MathUtils.smoothstep(elev, -0.05, 0.08) * (1 - THREE.MathUtils.smoothstep(elev, 0.12, 0.4));
+    this.night = 1 - THREE.MathUtils.smoothstep(elev, -0.15, 0.05);
+    u.rayleigh.value = 1.2 + golden * 1.6;
+    u.turbidity.value = 5 + golden * 5;
+    // sun light
+    const sunCol = new THREE.Color('#fff4e0').lerp(new THREE.Color('#ff9a52'), golden);
+    this.sun.color.copy(sunCol);
+    this.sun.intensity = 2.4 * day;
+    const moonDir = d.clone().multiplyScalar(-1); if (moonDir.y < 0.25) moonDir.y = 0.25; moonDir.normalize();
+    const L = elev > -0.03 ? d : moonDir;
+    if (elev <= -0.03) { this.sun.color.set('#9fb6ff'); this.sun.intensity = 0.35; }
+    this.sun.position.copy(focus).addScaledVector(L, 400);
+    this.sun.target.position.copy(focus);
+    // snap the shadow camera to texels to avoid swimming
+    this.hemi.intensity = 0.2 + day * 0.55;
+    this.hemi.color.set('#cfe3ff').lerp(new THREE.Color('#ffd2a8'), golden * 0.6).lerp(new THREE.Color('#3a4a78'), this.night);
+    this.hemi.groundColor.set('#8a7553').lerp(new THREE.Color('#1c1a24'), this.night);
+    const fogDay = new THREE.Color('#cfdbe6').lerp(new THREE.Color('#f0b98a'), golden);
+    this.fog.color.copy(fogDay.lerp(new THREE.Color('#0c1224'), this.night));
+    this.fog.near = 220; this.fog.far = 1900 - this.night * 700;
+    this.renderer.toneMappingExposure = 0.62 + this.night * 0.25;
+    this.stars.material.opacity = this.night;
+    this.moon.position.copy(focus).addScaledVector(moonDir, 8000);
+    this.moon.material.opacity = this.night;
+    u.time.value = performance.now() / 1000;
+    if (Math.abs(hours - this.lastEnvT) > 0.4) {
+      this.lastEnvT = hours;
+      const eu = this.envSky.material.uniforms;
+      for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) eu[k].value = u[k].value;
+      if (eu.cloudCoverage) eu.cloudCoverage.value = 0.2;
+      eu.sunPosition.value.copy(d);
+      const rt = this.pmrem.fromScene(this.envScene, 0, 1, 2000);
+      if (this.envRT) this.envRT.dispose();
+      this.envRT = rt;
+      this.scene.environment = rt.texture;
+      this.scene.environmentIntensity = 0.04 + day * 0.12;
+    }
+  }
+}

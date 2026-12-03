@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f1d3a" />
+  <title>vit.space — VIT Vellore, after class</title>
+  <meta name="description" content="Walk and cycle a 1:1 stylised VIT Vellore campus in your browser. TT, SJT, Foodys, the lake and every hostel block — wear your ID card." />
+  <meta property="og:title" content="vit.space — VIT Vellore, after class" />
+  <meta property="og:description" content="Walk and cycle a 1:1 stylised VIT Vellore campus in your browser." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f4aa8'/%3E%3Ctext x='16' y='22' font-family='Georgia' font-size='15' font-weight='700' text-anchor='middle' fill='%23f2c14e'%3EV%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=DM+Serif+Display:ital@0;1&family=JetBrains+Mono:wght@500;700&display=swap" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <canvas id="world" tabindex="0" aria-label="Interactive 3D VIT Vellore campus. W A S D to move, drag to look."></canvas>
+
+  <div id="loading" role="status">
+    <div class="load-mark">வேலூர்</div>
+    <p id="load-msg">Scanning your ID at the Main Gate…</p>
+    <div class="load-bar"><i id="load-fill"></i></div>
+  </div>
+
+  <section id="welcome" hidden>
+    <header class="brand"><span class="brand-mark">V</span><span>VIT, AFTER CLASS<small>AN UNOFFICIAL CAMPUS PLAYGROUND · VIT.SPACE</small></span></header>
+    <div class="welcome-grid">
+      <div class="welcome-copy">
+        <div class="eyebrow"><span class="line"></span> VIT VELLORE · KATPADI · TAMIL NADU</div>
+        <h1>The long walk<br>to <em>SJT.</em></h1>
+        <p class="lede">Cut through TT. Grab a juice at Foodys. Ride past the lake at dusk.<br>Every road here is named after a Nobel laureate — walk all of them.</p>
+        <form id="entry-form" autocomplete="off">
+          <div class="row">
+            <label>NAME ON YOUR ID<input id="f-name" maxlength="22" placeholder="Your name" /></label>
+            <label>BATCH<select id="f-year"></select></label>
+          </div>
+          <div class="row">
+            <label>PROGRAMME<select id="f-prog"></select></label>
+            <label>HOSTEL<select id="f-hostel"></select></label>
+          </div>
+          <div class="row look-row">
+            <span class="mini-label">YOU</span>
+            <div class="seg" id="f-look"><button type="button" data-v="m" class="on">He</button><button type="button" data-v="f">She</button><button type="button" data-v="x">Surprise me</button></div>
+          </div>
+          <div class="entry-actions">
+            <button class="primary" type="submit">Scan ID &amp; enter <span class="key">↵</span></button>
+            <button id="tour" type="button" class="text-button">Take the campus tour →</button>
+          </div>
+        </form>
+        <div class="intro-note">Single-player, runs in your browser. No sign-up, no VTOP login (promise).</div>
+      </div>
+      <div class="id-wrap">
+        <div class="idcard" id="idcard">
+          <div class="id-top"><span class="id-logo">VIT</span><span class="id-uni">VELLORE INSTITUTE OF TECHNOLOGY<small>(Deemed to be University under section 3 of UGC Act, 1956)</small></span></div>
+          <div class="id-body">
+            <div class="id-photo"><svg viewBox="0 0 60 72"><rect width="60" height="72" fill="#d9e2ef"/><circle cx="30" cy="27" r="13" fill="#8b5e3c"/><path d="M17 24c0-10 6-15 13-15s13 5 13 15c-4-5-9-7-13-7s-9 2-13 7z" fill="#1b1512"/><path d="M8 72c2-17 11-24 22-24s20 7 22 24z" fill="#1f4aa8"/></svg></div>
+            <div class="id-info">
+              <div class="id-name" id="id-name">STUDENT</div>
+              <div class="id-field"><span>REG. NO.</span><b id="id-reg">25BCE0000</b></div>
+              <div class="id-field"><span>PROGRAMME</span><b id="id-prog">B.Tech CSE</b></div>
+              <div class="id-field"><span>HOSTEL</span><b id="id-hostel">—</b></div>
+              <div class="id-field"><span>VALID TILL</span><b id="id-valid">2029</b></div>
+            </div>
+          </div>
+          <div class="id-bottom"><span class="barcode" id="id-barcode"></span><span class="id-blood">B+</span></div>
+        </div>
+        <div class="id-caption">Wear it. Security at every block will ask.</div>
+      </div>
+    </div>
+    <footer class="welcome-footer"><span>Footprints © OpenStreetMap contributors · heights and façades stylised</span><span>NOT AFFILIATED WITH VIT</span></footer>
+  </section>
+
+  <main id="hud" hidden>
+    <div class="topbar">
+      <button id="home" class="wordmark" aria-label="Back to the welcome screen"><span class="brand-mark sm">V</span><span>vit.space<small>AFTER CLASS</small></span></button>
+      <div class="where"><span class="where-k">YOU’RE AT</span><span id="where">Main Gate</span></div>
+      <div class="top-right">
+        <button id="time-btn" class="chip"><span id="time-icon">☀</span><span id="clock">IST 09:00</span></button>
+        <button id="disc-btn" class="chip"><b id="disc-n">0</b>/<span id="disc-t">0</span> places</button>
+      </div>
+    </div>
+    <div id="mission" class="mission" hidden></div>
+    <div id="toast" class="toast" hidden></div>
+    <div id="prompt" class="prompt" hidden></div>
+    <div class="mini-wrap"><canvas id="minimap" width="200" height="200"></canvas><span class="mini-n">N</span></div>
+    <div class="hint" id="hint">WASD move · Shift run · F cycle · E interact · M map · T time · P photo · H help</div>
+    <div id="touch" class="touch" hidden><div class="stick"><i></i></div><div class="tbtns"><button data-k="KeyF">🚲</button><button data-k="KeyE">E</button><button data-k="Space">⤒</button><button data-k="KeyM">🗺</button></div></div>
+  </main>
+
+  <div id="tags"></div>
+
+  <section id="map-panel" class="panel" hidden>
+    <div class="panel-head"><div><div class="eyebrow">CAMPUS MAP</div><h2>Where to?</h2></div><button class="x" data-close>×</button></div>
+    <div class="map-body">
+      <div class="map-view"><canvas id="bigmap"></canvas></div>
+      <div class="map-side">
+        <input id="map-search" placeholder="Search TT, Foodys, Q Block…" />
+        <div class="map-filters" id="map-filters"></div>
+        <ul id="map-list"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="place-card" class="panel card" hidden>
+    <button class="x" data-close>×</button>
+    <div class="eyebrow" id="pc-cat">ACADEMIC</div>
+    <h2 id="pc-name">Technology Tower</h2>
+    <div class="pc-alt" id="pc-alt"></div>
+    <p id="pc-desc"></p>
+    <div class="pc-actions" id="pc-actions"></div>
+  </section>
+
+  <section id="help-panel" class="panel card" hidden>
+    <button class="x" data-close>×</button>
+    <div class="eyebrow">CONTROLS</div>
+    <h2>Find your way around.</h2>
+    <dl class="keys">
+      <dt>W A S D</dt><dd>Walk · on a cycle W/S pedal, A/D steer</dd>
+      <dt>Drag · J L I K</dt><dd>Look around · scroll to zoom</dd>
+      <dt>Shift</dt><dd>Run / pedal hard</dd>
+      <dt>Space</dt><dd>Jump · bunny hop</dd>
+      <dt>F</dt><dd>Hop on or off your cycle</dd>
+      <dt>E</dt><dd>Read about a place · order food · check in</dd>
+      <dt>M</dt><dd>Campus map · click a place to set a route</dd>
+      <dt>C</dt><dd>Your class timetable</dd>
+      <dt>T</dt><dd>Morning · noon · golden hour · night</dd>
+      <dt>R</dt><dd>Fast mode</dd>
+      <dt>P</dt><dd>Photo mode · postcard</dd>
+      <dt>Esc</dt><dd>Close a panel</dd>
+    </dl>
+  </section>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
