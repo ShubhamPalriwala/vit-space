@@ -353,12 +353,12 @@ export default async function landmarks(ctx) {
     k.box(1.2, 0.35, 0.08, 0, 2.75, 0.14, '#1f3d7a');
     k.box(0.25, 0.25, 0.25, 1.4, 3.3, -1.4, '#ff3b30', 'lit');
     { const [wx, wz] = k.w(0, -1.4); col(wx, wz, 2.2); }
-    // boom barriers on both lanes (in-lane lowered, out-lane raised)
+    // boom barriers on both lanes, both raised: the Main Gate is open to traffic and pedestrians from Katpadi Road
     for (const s of [-1, 1]) {
       const px = s * 6.3, z = -6.5;
       k.box(0.45, 1.1, 0.45, px, 0.55, z, '#f2c230');
       k.box(0.5, 0.25, 0.5, px, 1.05, z, '#1c1c1c');
-      const down = s < 0;
+      const down = false;
       for (let i = 0; i < 9; i++) {
         const t0 = i * 0.62, c = i % 2 ? '#ffffff' : '#d8262c';
         if (down) k.box(0.62, 0.12, 0.1, px + s * (0.55 + t0 + 0.31), 1.0, z, c, 'std');

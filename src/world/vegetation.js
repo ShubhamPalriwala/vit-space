@@ -179,11 +179,12 @@ export function buildVegetation(data, scene, { roadGrid, buildingGrid, quality: 
     return mergeGeometries([t, c]);
   };
   const made = [];
-  const inst = (name, geo, mat, list, fn, castShadow = true) => {
+  // cell = false: one mesh for the whole map (light species, where extra draw calls would cost more than they save)
+  const inst = (name, geo, mat, list, fn, castShadow = true, cell = CELL) => {
     if (!list.length) return;
     const cells = new Map();
     list.forEach((it, i) => {
-      const k = Math.floor(it[0] / CELL) + ',' + Math.floor(it[1] / CELL);
+      const k = cell ? Math.floor(it[0] / cell) + ',' + Math.floor(it[1] / cell) : 'all';
       let a = cells.get(k); if (!a) cells.set(k, (a = [])); a.push(i);
     });
     const cols = fn ? list.map((_, i) => { fn(C, i); return C.clone(); }) : null; // colour draws in list order (same RNG sequence as before)
@@ -210,16 +211,19 @@ export function buildVegetation(data, scene, { roadGrid, buildingGrid, quality: 
   // ashoka: tall drooping column
   const ashokaGeo = new THREE.ConeGeometry(0.95, 10, 7, lo ? 3 : 4).translate(0, 6.2, 0);
   { const p = ashokaGeo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); const k = 1 + Math.sin(y * 2.3) * 0.12; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } }
-  inst('ashoka', species(new THREE.CylinderGeometry(0.12, 0.18, 1.5, 5).translate(0, 0.75, 0), ashokaGeo, true), swayMaterial({ color: '#ffffff', roughness: 0.85 }, BARK), lists.ashoka, (c) => c.setHSL(0.3 + R() * 0.03, 0.55, 0.18 + R() * 0.05));
+  inst('ashoka', species(new THREE.CylinderGeometry(0.12, 0.18, 1.5, 5).translate(0, 0.75, 0), ashokaGeo, true), swayMaterial({ color: '#ffffff', roughness: 0.85 }, BARK), lists.ashoka, (c) => c.setHSL(0.3 + R() * 0.03, 0.55, 0.18 + R() * 0.05), true, false);
   // gulmohar: flat spreading crown, flame orange flowers
   const gulGeo = species(new THREE.CylinderGeometry(0.22, 0.4, 4.6, 6).translate(0, 2.3, 0), blobCanopy(3 * (lo ? 1.08 : 1), lo ? 4 : 6, 2.6, 0.38, 3).translate(0, 5.6, 0));
-  inst('gulmohar', gulGeo, swayMaterial({ color: '#ffffff', roughness: 0.9 }, BARK), lists.gulmohar, (c) => (R() < 0.75 ? c.setHSL(0.02 + R() * 0.04, 0.8, 0.45 + R() * 0.08) : c.setHSL(0.25, 0.45, 0.3)));
+  inst('gulmohar', gulGeo, swayMaterial({ color: '#ffffff', roughness: 0.9 }, BARK), lists.gulmohar, (c) => (R() < 0.75 ? c.setHSL(0.02 + R() * 0.04, 0.8, 0.45 + R() * 0.08) : c.setHSL(0.25, 0.45, 0.3)), true, false);
   // coconut palms
   const palm = palmGeos(lo);
   inst('palm', species(palm.trunk, palm.fronds), swayMaterial({ color: '#ffffff', roughness: 0.85, side: THREE.DoubleSide }, new THREE.Color('#7d6a55')), lists.palm, (c) => c.setHSL(0.21 + R() * 0.05, 0.5, 0.3 + R() * 0.08));
   // hedges
-  inst('hedge', new THREE.BoxGeometry(2.6, 0.9, 0.8).translate(0, 0.45, 0), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), lists.hedge, (c) => c.setHSL(0.28, 0.45, 0.25 + R() * 0.05), false);
+  inst('hedge', new THREE.BoxGeometry(2.6, 0.9, 0.8).translate(0, 0.45, 0), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1 }), lists.hedge, (c) => c.setHSL(0.28, 0.45, 0.25 + R() * 0.05), false, false);
 
+  // canopy extents (unscaled radius, bottom, top in m) for the follow camera's canopy check in player.js
+  const CANOPY = { rain: [5.5, 4.6, 8.2], neem: [3.6, 3.4, 7], ashoka: [1.1, 1.5, 11], gulmohar: [5, 4.4, 6.8], palm: [4, 6, 10] };
+  for (const [k, ext] of Object.entries(CANOPY)) for (const t of lists[k]) t.push(...ext);
   const trees = [...lists.rain, ...lists.neem, ...lists.gulmohar, ...lists.palm, ...lists.ashoka];
   const treeGrid = new Grid(20);
   for (const t of trees) treeGrid.insertBox(t, t[0], t[1], t[0], t[1]);

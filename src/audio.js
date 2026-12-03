@@ -48,12 +48,17 @@ export default async function ({ ui, player, data }) {
   const myna = () => { for (let i = 0; i < 5; i++) tone(1800 + Math.random() * 1600, 1200 + Math.random() * 2000, 0.07, 'triangle', 0.025, i * 0.09); };
   const cricket = () => { for (let i = 0; i < 6; i++) tone(4400, 4300, 0.03, 'square', 0.008, i * 0.06); };
 
-  // mute toggle on N
+  // mute: N key, or ui.sound.toggle() / ui.sound.muted = … from the Settings panel
+  const setMuted = (m, toast = true) => {
+    muted = !!m; store.set('vit.mute', muted ? '1' : '0');
+    if (master) master.gain.value = muted ? 0 : 0.5;
+    if (toast) ui.toast('Sound ' + (muted ? 'off' : 'on'), 'N to toggle');
+    return muted;
+  };
+  ui.sound = { get muted() { return muted; }, set muted(m) { setMuted(m, false); }, toggle: (toast = false) => setMuted(!muted, toast) };
   addEventListener('keydown', (e) => {
     if (e.code !== 'KeyN' || e.repeat || ui.state !== 'play' || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.target.isContentEditable) return;
-    muted = !muted; store.set('vit.mute', muted ? '1' : '0');
-    if (master) master.gain.value = muted ? 0 : 0.5;
-    ui.toast('Sound ' + (muted ? 'off' : 'on'), 'N to toggle');
+    setMuted(!muted);
   });
 
   let tBird = 3, tCricket = 1, frame = 0;

@@ -41,6 +41,35 @@ export class Player {
     this.camera.position.copy(this.camPos);
   }
 
+  // Canopies are treated as vertical cylinders (tree entries carry [x, z, scale, rot, radius, yLow, yHigh] from
+  // vegetation.js; older entries fall back to radius 3, 3.8–9 m). If the camera end of
+  // the boom sits inside one, shorten the boom to just before the ray enters it. Only the camera point matters,
+  // so walking under an avenue doesn't make the camera pump in and out for every trunk between you and it.
+  canopyClip(head, dx, dy, dz, d) {
+    const grid = this.world.treeGrid;
+    if (!grid || d < 2) return d;
+    const ox = this.pos.x, oz = this.pos.z, h2 = dx * dx + dz * dz;
+    if (h2 < 1e-6) return d;
+    const mx = ox + dx * d * 0.5, mz = oz + dz * d * 0.5;
+    for (let pass = 0; pass < 2; pass++) {
+      let hit = false;
+      for (const t of grid.query(mx, mz, d * 0.5 + 8)) {
+        const s = t[2] || 1, R = (t[4] || 3) * s, y0 = (t[5] || 3.8) * s, y1 = (t[6] || 9) * s;
+        const fx = t[0] - ox, fz = t[1] - oz;
+        const tc = (fx * dx + dz * fz) / h2; // closest approach along the ray (horizontal)
+        const px = fx - dx * tc, pz = fz - dz * tc, q = R * R - (px * px + pz * pz);
+        if (q <= 0) continue;
+        const half = Math.sqrt(q / h2), t0 = tc - half, t1 = tc + half;
+        if (d < t0 || d > t1 || t0 < 1.5) continue; // t0 < 1.5: you're under this canopy yourself, leave the camera be
+        const y = head + dy * d;
+        if (y < y0 || y > y1) continue;
+        d = Math.max(1.2, t0 - 0.3); hit = true;
+      }
+      if (!hit) break;
+    }
+    return d;
+  }
+
   toggleCycle() {
     this.mode = this.mode === 'walk' ? 'cycle' : 'walk';
     this.bike.visible = this.mode === 'cycle';
@@ -55,10 +84,12 @@ export class Player {
     if (this.touch.x || this.touch.y) { fwd = -this.touch.y; side = this.touch.x; }
     if (this.frozen) { fwd = 0; side = 0; }
     const run = k.has('ShiftLeft') || k.has('ShiftRight');
-    if (k.has('KeyJ')) this.yaw += dt * 1.8;
-    if (k.has('KeyL')) this.yaw -= dt * 1.8;
-    if (k.has('KeyI')) this.pitch = Math.min(1.2, this.pitch + dt);
-    if (k.has('KeyK')) this.pitch = Math.max(-0.2, this.pitch - dt);
+    // keyboard look follows the Settings look-sensitivity (set player.sens, or ui.sens)
+    const sens = +(this.sens ?? window.__vit?.ui?.sens ?? 1) || 1;
+    if (k.has('KeyJ')) this.yaw += dt * 1.8 * sens;
+    if (k.has('KeyL')) this.yaw -= dt * 1.8 * sens;
+    if (k.has('KeyI')) this.pitch = Math.min(1.2, this.pitch + dt * sens);
+    if (k.has('KeyK')) this.pitch = Math.max(-0.2, this.pitch - dt * sens);
     this.yaw -= this.lookTouch.dx; this.pitch = THREE.MathUtils.clamp(this.pitch + this.lookTouch.dy, -0.25, 1.35);
     this.lookTouch.dx = this.lookTouch.dy = 0;
 
@@ -118,6 +149,8 @@ export class Player {
     let d = this.dist;
     // pull the camera in if a building is in the way
     if (this.world.rayBlock) d = Math.min(d, this.world.rayBlock(this.camTarget, -Math.sin(this.yaw) * cp, sp, -Math.cos(this.yaw) * cp, d));
+    // ... and if it would end up inside a tree canopy
+    d = this.canopyClip(head, -Math.sin(this.yaw) * cp, sp, -Math.cos(this.yaw) * cp, d);
     const want = this._want.set(this.pos.x - Math.sin(this.yaw) * cp * d, head + sp * d, this.pos.z - Math.cos(this.yaw) * cp * d);
     want.y = Math.max(want.y, groundY + 0.4);
     this.camPos.lerp(want, Math.min(1, dt * 14));

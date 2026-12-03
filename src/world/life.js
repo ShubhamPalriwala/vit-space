@@ -648,16 +648,21 @@ export default async function life(ctx) {
     for (const dg of D) { const d = Math.hypot(dg.x - p.x, dg.z - p.z); if (d < Math.min(bd, 2.6)) { bd = d; best = dg; } }
     return best;
   }
+  // The prompt and E use the same target: the friend picked when the prompt was last drawn (ui refreshes it every
+  // 10 frames). If a layer ahead of us in the chain claimed the prompt, our pick goes stale and E passes through.
+  let hiFrame = -99;
   const prevPrompt = ui.promptOverride, prevInteract = ui.interactOverride;
   ui.promptOverride = () => {
-    if (ui.state === 'play' && !ui.vitRiding && hiTarget) {
+    hiTarget = ui.state === 'play' && !ui.vitRiding ? nearestFriend() : null;
+    hiFrame = frame;
+    if (hiTarget) {
       if (hiTarget.reg) return `<kbd>E</kbd>Say hi to ${hiTarget.name} <span style="opacity:.6;font-family:var(--mono, monospace);font-size:.85em">${hiTarget.reg}</span>`;
       return '<kbd>E</kbd>Pet the campus dog';
     }
     return prevPrompt?.() ?? null;
   };
   ui.interactOverride = () => {
-    if (ui.state === 'play' && !ui.vitRiding && hiTarget) {
+    if (ui.state === 'play' && !ui.vitRiding && hiTarget && frame - hiFrame <= 15) {
       const t = hiTarget, p = player.pos;
       if (t.reg) {
         t.talk = 5; t.h = Math.atan2(p.x - t.x, p.z - t.z);
@@ -812,7 +817,6 @@ export default async function life(ctx) {
     egrets.commit();
 
     // interaction target + tags
-    if (frame % 6 === 0) hiTarget = play ? nearestFriend() : null;
     camera.updateMatrixWorld();
     updateTags(play);
   }

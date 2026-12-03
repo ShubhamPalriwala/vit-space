@@ -260,6 +260,14 @@ const CSS = `
   #mission .gp-act button { padding: 5px 8px; font-size: 11.5px; }
   #gp-chip .gp-w { display: none; }
   #mission.gp-on { width: calc(100vw - 20px); top: 202px; bottom: auto; } /* below the minimap, clear of the E prompt at bottom:210px */
+  /* phones: one line + timer; tap the card to expand the details and buttons */
+  #mission.gp-on { padding: 7px 12px 8px; cursor: pointer; }
+  #mission.gp-on:not(.gp-open) .m-s, #mission.gp-on:not(.gp-open) .gp-act { display: none; }
+  #mission.gp-on:not(.gp-open) .m-t { font-size: 12.5px; margin: 1px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #mission.gp-on:not(.gp-open) .m-bar { margin-top: 5px; height: 3px; }
+  #mission.gp-on .gp-timer { font-size: 15px; }
+  #mission.gp-on .m-k::after { content: ' ▾'; color: #9aa0ab; }
+  #mission.gp-on.gp-open .m-k::after { content: ' ▴'; }
   #gp-tt { width: 100vw; max-height: 100%; height: 100%; border-radius: 0; padding: 16px 14px 12px; }
   #gp-tt .gp-head h2 { font-size: 24px; }
   .gp-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
@@ -448,6 +456,8 @@ export default async function gameplay(ctx) {
   ui.extraPanels.push('gp-tt', 'gp-menu');
 
   const mission = $('mission');
+  const phone = matchMedia('(max-width: 860px)');
+  mission?.addEventListener('click', (e) => { if (phone.matches && !e.target.closest('button')) mission.classList.toggle('gp-open'); });
 
   // ---------------------------------------------------------------- HUD chip
   let chipTxt = '';
@@ -848,7 +858,7 @@ export default async function gameplay(ctx) {
   };
 
   // handle for other layers / debugging
-  ui.gameplay = { state: S, startClass: () => startClass(), startHome, openTimetable: openTT, openMenu, finish, get mission() { return M; } };
+  ui.gameplay = { state: S, startClass: () => startClass(), startHome, abandon: (user = true) => { if (M) abandon(user); }, openTimetable: openTT, openMenu, finish, get mission() { return M; } };
 
   ui.on('timetable', () => { if (ui.panelOpen('gp-tt')) ui.closePanels(); else openTT(); });
   ui.on('start', () => {
@@ -857,7 +867,7 @@ export default async function gameplay(ctx) {
   });
 
   // ---------------------------------------------------------------- per-frame
-  let acc = 0, achAcc = 0;
+  let acc = 0, achAcc = 0, wasTour = false;
   const last = { x: player.pos.x, z: player.pos.z };
   const roadDist = {};
 
@@ -920,6 +930,9 @@ export default async function gameplay(ctx) {
         acc = 0;
         trackRoads();
         if (M) tickMission();
+        // the campus tour just finished (ui.tour went null): give the player a minute before the first class pops up
+        if (ui.tour) wasTour = true;
+        else if (wasTour) { wasTour = false; nextAt = Math.max(nextAt, clock + 60); }
         scheduler(f.hours);
         // hostel in-time flavour as 9:30 pm approaches / passes
         const today = dayKey();
