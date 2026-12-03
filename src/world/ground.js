@@ -109,7 +109,7 @@ export function ribbon(pts, w, y, uLen = 12, off = 0) {
     const h = (w / 2) * k;
     pos.push(p[0] + nx * (h + off), y, p[1] + nz * (h + off), p[0] - nx * (h - off), y, p[1] - nz * (h - off));
     uv.push(L / uLen, 1, L / uLen, 0);
-    if (i < n - 1) { const j = i * 2; idx.push(j, j + 1, j + 2, j + 1, j + 3, j + 2); }
+    if (i < n - 1) { const j = i * 2; idx.push(j, j + 2, j + 1, j + 1, j + 2, j + 3); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -200,9 +200,41 @@ export function buildGround(data, scene, ext) {
     scene.add(mesh);
   }
   if (kerbGeos.length) {
-    const mesh = new THREE.Mesh(mergeGeometries(kerbGeos), new THREE.MeshStandardMaterial({ map: kerbTex(), roughness: 0.8 }));
+    const mesh = new THREE.Mesh(mergeGeometries(kerbGeos), new THREE.MeshStandardMaterial({ map: kerbTex(), roughness: 0.8, side: THREE.DoubleSide }));
     mesh.receiveShadow = true; mesh.castShadow = false;
     scene.add(mesh);
+  }
+  // speed breakers: painted yellow/black humps every so often on campus roads (there are a lot of them)
+  {
+    const humps = [];
+    const R = rng(404);
+    for (const rd of data.roads) {
+      if (['footway', 'pedestrian', 'steps', 'path', 'track'].includes(rd.type) || rd.tunnel) continue;
+      let acc = 25 + R() * 40;
+      for (let i = 1; i < rd.pts.length; i++) {
+        const a = rd.pts[i - 1], b = rd.pts[i];
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        while (acc < L) {
+          const t = acc / L, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;
+          humps.push([x, z, Math.atan2(b[0] - a[0], b[1] - a[1]), rd.w]);
+          acc += 70 + R() * 60;
+        }
+        acc -= L;
+      }
+    }
+    const g = new THREE.CylinderGeometry(0.5, 0.5, 1, 12, 1, true);
+    g.rotateZ(Math.PI / 2); g.rotateY(Math.PI / 2); g.scale(1, 0.2, 1);
+    // stripes along the hump's length (cylinder v runs along its axis)
+    const hc = document.createElement('canvas'); hc.width = 8; hc.height = 64;
+    const hx = hc.getContext('2d'); for (let i = 0; i < 8; i++) { hx.fillStyle = i % 2 ? '#e8c21c' : '#141414'; hx.fillRect(0, i * 8, 8, 8); }
+    const ht = new THREE.CanvasTexture(hc); ht.colorSpace = THREE.SRGBColorSpace; ht.wrapT = THREE.RepeatWrapping;
+    const hm = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ map: ht, roughness: 0.8 }), humps.length || 1);
+    ht.repeat.set(1, 1);
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+    humps.forEach(([x, z, ang, w], i) => { M.compose(P.set(x, 0.04, z), Q.setFromAxisAngle(Y, ang + Math.PI / 2), S.set(1, 1, w * 0.96)); hm.setMatrixAt(i, M); });
+    hm.count = humps.length; hm.receiveShadow = true;
+    scene.add(hm);
+    data.speedBreakers = humps;
   }
 
   // ---- courts, track, pools, water

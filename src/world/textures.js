@@ -151,8 +151,8 @@ export function roadTex(kind) {
     }
     noise(x, 256, 128, 2500, r, 0.1);
   } else {
-    x.fillStyle = kind === 'outside' ? '#4b4a48' : '#56575a'; x.fillRect(0, 0, 256, 128);
-    noise(x, 256, 128, 9000, r, 0.12);
+    x.fillStyle = kind === 'outside' ? '#4d4c4a' : '#5a5b5e'; x.fillRect(0, 0, 256, 128);
+    noise(x, 256, 128, 7000, r, 0.045);
     for (let i = 0; i < 8; i++) { x.fillStyle = `rgba(20,20,20,${r() * 0.15})`; x.fillRect(r() * 256, r() * 128, 20 + r() * 60, 4 + r() * 10); }
     // dusty edges
     const g = x.createLinearGradient(0, 0, 0, 128);

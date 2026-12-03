@@ -115,11 +115,13 @@ export class UI {
   updateIntro(dt, t) {
     // slow cinematic drift across TT, the lake and SJT behind the welcome screen
     this.introT += dt;
-    const a = this.introT * 0.035;
-    const c = new THREE.Vector3(60 + Math.sin(a * 0.7) * 120, 0, 150);
+    // a slow dolly along the lake from TT towards SJT, looking north-west across campus
+    const a = this.introT * 0.02;
+    const k = (Math.sin(a) + 1) / 2;
+    const c = new THREE.Vector3(-60 + k * 300, 0, 120 - k * 20);
     this.introFocus.copy(c);
-    this.camera.position.set(c.x + Math.cos(a) * 260 - 120, 85 + Math.sin(a * 0.5) * 20, c.z + Math.sin(a) * 200 + 160);
-    this.camera.lookAt(c.x - 60, 20, c.z - 40);
+    this.camera.position.set(c.x + 140, 70 + Math.sin(a * 1.3) * 10, c.z + 260);
+    this.camera.lookAt(c.x - 40, 25, c.z);
   }
 
   // ---------- input

@@ -64,7 +64,7 @@ export class Daylight {
     // sun light
     const sunCol = new THREE.Color('#fff4e0').lerp(new THREE.Color('#ff9a52'), golden);
     this.sun.color.copy(sunCol);
-    this.sun.intensity = 2.4 * day;
+    this.sun.intensity = 2.4 * day + golden * 1.6;
     const moonDir = d.clone().multiplyScalar(-1); if (moonDir.y < 0.25) moonDir.y = 0.25; moonDir.normalize();
     const L = elev > -0.03 ? d : moonDir;
     if (elev <= -0.03) { this.sun.color.set('#9fb6ff'); this.sun.intensity = 0.55; }
