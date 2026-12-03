@@ -13,6 +13,7 @@
 //    the walls on Katpadi Road (bus stand, Mamu galli, Akansha's, the Gate 3 row)
 // Everything is merged into three meshes: vertex-coloured solids, one canvas-atlas board mesh and a night glow mesh.
 import * as THREE from 'three';
+import { SHUTTLE_STOPS } from './vehicles.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInPoly, closestOnSeg, distToPolyline, rng, hashStr, signedArea } from './geo.js';
 import { EXTRA_PLACES } from '../data/places.js';
@@ -174,7 +175,8 @@ const BANKS = {
   '': ['ATM · 24 HRS', '#2f6f4f', '#ffffff', '#f2c14e'],
 };
 // The battery-car stops served by vehicles.js (same coordinates).
-const BC_STOPS = [['Main Gate', -463, 355], ['SMV · Foodys', -250, 345], ['Technology Tower', -79, 190], ['Silver Jubilee Tower', 395, 130], ['Pearl Research Park', 659, 110], ['Library · Woodys', -330, 252], ['Main Subway', -207, 70], ['J · H Block', -200, -60], ['D · E Block', -60, -90]];
+// shuttle stops come from the vehicles layer so the signs always match where shuttles actually stop
+const BC_STOPS = Object.values(SHUTTLE_STOPS);
 const CLOTHES = ['#2b5fa8', '#c23b3b', '#f4f4f0', '#3a8f5c', '#f2c14e', '#6a4fa3', '#222222', '#e07a3f', '#9fc3e8', '#e8a0b4', '#3b4a6b', '#f7f1e3'];
 
 // ================================================================== the layer
@@ -549,8 +551,8 @@ export default async function details(ctx) {
     }
   }
 
-  // battery-car stop signs on the kerb
-  const stopIt = (n) => atlas.item('bcstop-' + n, 300, 150, drawPlain([['BATTERY CAR', 0.5, 800], ['STOP', 1, 800], [n, 0.42, 700]], '#2a8f5a', '#ffffff', '#f2c14e'));
+  // VIT shuttle stop signs on the kerb (₹20 any stop)
+  const stopIt = (n) => atlas.item('bcstop-' + n, 300, 150, drawPlain([['VIT SHUTTLE', 0.5, 800], ['STOP', 1, 800], [n, 0.42, 700]], '#1f4aa8', '#ffffff', '#f2c14e'));
   for (const [n, sx, sz] of BC_STOPS) {
     let best = null, bd = 30;
     for (const rd of world.roadGrid.query(sx, sz, 30)) {
@@ -567,7 +569,7 @@ export default async function details(ctx) {
       const m = M(x, 0, z, yawTo(best.dx, best.dz)); // board faces along the road, readable by approaching traffic
       cyl(0.045, 0.045, 2.7, 6, '#d0d0d0', 0, 1.35, 0, m);
       const it = stopIt(n);
-      box(0.84, 0.44, 0.03, '#1d5e3b', 0, 2.38, 0, m);
+      box(0.84, 0.44, 0.03, '#173a85', 0, 2.38, 0, m);
       board(it, 0.8, 0.4, M(0, 2.38, 0.017).premultiply(m));
       board(it, 0.8, 0.4, M(0, 2.38, -0.017, Math.PI).premultiply(m));
       collider(x, z, 0.2); claim(x, z, 0.5); placed = true;

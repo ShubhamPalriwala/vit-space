@@ -1059,7 +1059,7 @@ export default async function landmarks(ctx) {
     // egrets standing in the shallows
     let ne = 0;
     walk((x, z, nx, nz) => {
-      if (ne >= 9 || R() < 0.7) return;
+      if (ne >= 0 || R() < 0.7) return; // no egrets: students only ever mention crows here
       const ex = x - nx * 1.2, ez = z - nz * 1.2;
       if (!pointInPoly(ex, ez, lp)) return;
       const e = new Kit(); e.frame(ex, ez, nz, -nx);
@@ -1077,7 +1077,7 @@ export default async function landmarks(ctx) {
     dk.ball(0.2, 0, 0.14, 0, '#8b6a46', 'std', 1, 0.6, 1.5); dk.ball(0.1, 0, 0.34, 0.2, '#2f6a3e', 'std'); dk.ball(0.06, 0, 0.12, -0.3, '#6b5136', 'std');
     { const bk = new THREE.ConeGeometry(0.04, 0.12, 5); bk.rotateX(Math.PI / 2); bk.translate(0, 0.32, 0.33); dk.put(bk, '#e3a531'); }
     const duckGeo = mergeGeometries(dk.b.std);
-    const nd = 8;
+    const nd = 0; // the reservoir has no ducks either
     const ducks = new THREE.InstancedMesh(duckGeo, MATS.std, nd);
     ducks.frustumCulled = false; root.add(ducks);
     const loops = [];
