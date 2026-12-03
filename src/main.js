@@ -89,7 +89,7 @@ const ui = new UI({ world, player, scene, camera, renderer, sky, data, me, regOf
 // time of day: follows IST unless the player picks a time
 const istNow = () => { const d = new Date(Date.now() + (330 + new Date().getTimezoneOffset()) * 60000); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
 ui.timeOverride = params.get('t') ? +params.get('t') : null;
-ui.hours = () => (ui.state === 'welcome' && ui.timeOverride == null ? 17.35 : ui.timeOverride ?? istNow());
+ui.hours = () => ui.timeOverride ?? istNow();
 
 // optional extra layers, each in its own module so they can grow independently
 const LAYERS = import.meta.glob(['./world/landmarks.js', './world/props.js', './world/life.js', './world/vehicles.js', './gameplay.js', './audio.js', './world/details.js']);
@@ -141,6 +141,7 @@ await step(100, 'Welcome to VIT.');
 $('loading').classList.add('done');
 setTimeout(() => ($('loading').hidden = true), 700); // out of the tab order once it has faded
 booted = true;
-ui.showWelcome();
+// no sign-in screen: drop straight onto campus
+ui.start(false);
 frame();
 window.__vit = { world, player, ui, scene, camera, sky, renderer };

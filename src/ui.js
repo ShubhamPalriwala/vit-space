@@ -52,7 +52,7 @@ export class UI {
     this.bindPanels();
     this.bindSettings();
     this.bindPhoto();
-    $('home').addEventListener('click', () => this.showWelcome());
+    $('home').addEventListener('click', () => this.openPanel('about-panel'));
     $('time-btn').addEventListener('click', () => this.cycleTime());
     $('disc-btn').addEventListener('click', () => this.openMap());
     $('menu-btn').addEventListener('click', () => this.openPanel('menu-panel'));

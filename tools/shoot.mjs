@@ -11,11 +11,9 @@ page.on('console', (m) => { if (m.type() !== 'debug') logs.push(m.type() + ': ' 
 page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
 const t0 = Date.now();
 await page.goto(URL);
-await page.waitForSelector('#welcome:not([hidden])', { timeout: 120000 }).catch(() => {});
+await page.waitForSelector('#hud:not([hidden])', { timeout: 120000 }).catch(() => {});
 console.log('loaded in', Date.now() - t0, 'ms');
 await page.waitForTimeout(1500);
-await page.screenshot({ path: `${out}-welcome.png` });
-await page.click('#entry-form button[type=submit]').catch(() => {});
 await page.waitForTimeout(1500);
 const spots = spotsArg ? JSON.parse(spotsArg) : [{ name: 'gate' }];
 for (const s of spots) {
