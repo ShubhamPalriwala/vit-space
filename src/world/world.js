@@ -78,6 +78,15 @@ export class World {
       let d = Infinity; for (let i = 0; i < b.pts.length; i++) d = Math.min(d, distToPolyline(x, z, [b.pts[i], b.pts[(i + 1) % b.pts.length]]));
       if (d < 18) return b.display;
     }
+    // open structures (Foodys' shed) and named points (fountains, statues, food counters) beat road names
+    let near = null, nd = 22;
+    for (const p of this.places || []) {
+      if (p.area || (p.b && !p.b.meta?.canopy)) continue;
+      if (!(p.b || ['landmark', 'food', 'sports'].includes(p.cat))) continue;
+      const d = Math.hypot(p.x - x, p.z - z) - (p.b ? 12 : 0);
+      if (d < nd) { nd = d; near = p.name; }
+    }
+    if (near) return near;
     for (const a of this.data.areas) if (a.name && !a.outside && pointInPoly(x, z, a.pts)) return a.name;
     let best = null, bd = 30;
     for (const rd of this.roadGrid.query(x, z, 30)) if (rd.name) { const d = distToPolyline(x, z, rd.pts); if (d < bd) { bd = d; best = rd.name; } }

@@ -400,16 +400,17 @@ export default async function life(ctx) {
   // the SJT lift queue: a line of students outside the SJT entrance before the 8 a.m. theory slot (7:45–8:15 IST)
   const QUEUE_ON = (h) => h >= 7.75 && h < 8.25;
   {
-    const sjtB = world.places.find((q) => q.short === 'SJT')?.b;
-    const en = sjtB?.entrance;
-    const [ex, ez, qnx, qnz] = en ? [en.mx, en.mz, en.nx, en.nz] : [432, 140, 0.61, 0.79];
+    // SJT's doors face NE onto the road through the low G+1 entrance block in front of the tower (~438,144)
+    const en = world.places.find((q) => q.short === 'SJT')?.b?.entrance;
+    const qnx = en ? en.nx : 0.61, qnz = en ? en.nz : 0.79;
+    const [ex, ez] = world.collide(438 + qnx * 1.4, 144 + qnz * 1.4, 0.4);
     const QN = quality < 0.8 ? 6 : 9;
     for (let k = 0; k < QN && si < N - 30; k++, si++) {
       const st = S[si];
       // single file along the façade (towards the far end of the portico), each one facing the person ahead
-      const d = 2.2 + (R() - 0.5) * 0.25, t = 1.5 + k * 0.8;
-      [st.x, st.z] = world.collide(ex + qnx * d + qnz * t, ez + qnz * d - qnx * t, 0.25);
-      st.h = Math.atan2(-qnz, qnx) + (R() - 0.5) * 0.4;
+      const d = (R() - 0.5) * 0.25, t = k * 0.8;
+      [st.x, st.z] = world.collide(ex + qnx * d - qnz * t, ez + qnz * d + qnx * t, 0.25);
+      st.h = Math.atan2(qnz, -qnx) + (R() - 0.5) * 0.4;
       st.kind = 'queue'; st.pose = 0; st.amp = 0.04; st.local = false;
     }
   }
