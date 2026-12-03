@@ -1,5 +1,7 @@
-// Campus life: students walking the Nobel-laureate roads (with VIT ID cards and reg tags), friendly campus dogs,
-// crows on the parapets and egrets at the lake.
+// Campus life: students walking the Nobel-laureate roads (with VIT ID cards and reg tags) on the campus's real daily
+// rhythm (SJT lift and TT xerox queues, Foodys evenings, couples by SMV and the courts after 7, the 8:45 PM dash for the
+// 9 PM in-time, an empty academic side after 8), the anna/akka staff at their posts, campus dogs and the Darling puppies,
+// the SJT lift cat, bonnet macaques at the court water-tank tap and on hostel parapets, and crows. No pigeons — Vellore has none.
 //
 // Everything that moves is drawn with "GPU-rigged" instancing: one merged low-poly model per species, one
 // InstancedMesh, and the limb swing / sitting / flapping is done in the vertex shader from a per-instance
@@ -175,7 +177,7 @@ function buildStudentGeo() {
   return studentGeo;
 }
 
-/** A crowd of instanced students (used by life.js and for battery-car passengers in vehicles.js). */
+/** A crowd of instanced students (used by life.js, and by vehicles.js for shuttle passengers and auto drivers). */
 export function makeStudentCrowd(count, key = 'student') {
   const mats = rigMaterials(key, STUDENT_RIG, STUDENT_FIXED, { rough: 0.85 });
   const crowd = new RigCrowd(buildStudentGeo(), mats, count);
@@ -205,33 +207,64 @@ export function makeReg(r) {
   }
 }
 
+// what students say when you press E — slang and culture from r/Vit (anna/akka, da/pa/dei, FFCS, CAT/FAT/DA, debarred…)
 const HI = [
-  'CAT-1 is next week da, have you started?', 'FFCS slot clash again. Why is every theory slot at 8 AM?', 'Foodys or Darling?',
-  'Proxy for me in L31? Just kidding. Mostly.', '75% attendance or bust, machan.', 'DA due at 11:59 tonight. As always.',
-  'Lift queue at SJT is unreal today.', 'Battery car or walk to SJT?', 'Mess food was actually decent today!',
-  'Night canteen at 11?', 'Anyone have the slides for this module?', 'Let\'s grab a Nescafe before lab.', 'FAT timetable is out. Pain.',
-  'Bro, which slot did you get for DSA?', 'Wi-Fi in this block is down again.', 'Outing form got approved, Chennai this weekend!',
-  'Hackathon this weekend, need one more teammate.', 'Club recruitment drive in TT at 5. Coming?', 'Don\'t tell anyone, but I love the TT fountain at night.',
-  'Laundry is ready, finally. Three days.', 'Placement talk in Anna Audi at 4.', 'Is the library open till midnight during FATs?',
-  'Cycle got a flat near MH again.', 'Hey! You\'re in my lab batch, right?', 'Shawarma at Foodys hits different after a quiz.',
+  'CAT-1 is next week da, have you even opened the syllabus?', 'Hi FFCS, bye life. Got the 8 a.m. theory slot. Again.', 'FFCS server crashed at 9:00:01. Classic.',
+  '75% or debarred, machan. I’m at 74.6.', 'Proxy for me in L31? Kidding. Mostly.', 'DA due at 11:59 tonight. As always.',
+  'He’s a 9-pointer, attendance doesn’t apply. Must be nice.', 'OD form signed? Club event counts as attendance, right?', 'M-block puff sold out AGAIN. ₹22 of pure heartbreak.',
+  'Q block shawarma over everything. Fight me.', 'OFW queue was forty minutes. Worth it.', 'Domino’s said thirty minutes. It’s been an hour. Pizza’s not even round.',
+  'Took the SJT lift. Stopped at every floor. 8th floor by 8:10.', 'Took the SJT stairs instead. My legs have left the chat.', 'TT xerox queue before CAT is its own exam.',
+  'No printing after 7:30, pa. Should’ve come earlier.', 'Wi-Fi gets cut at 12:30 anyway. Sleep, da.', '“24/7 Wi-Fi”, said the brochure. Hotspot gang.',
+  'Shuttle was packed, I rode the footboard.', 'Shuttle anna remembers everyone who owes him twenty rupees.', 'Chota Dhobi gave me someone else’s sock again.',
+  'Darling Sunday biryani — sweet or not? Discuss.', 'Mess food was actually decent today!', 'Nescafé special maggi after lab?',
+  'Amul protein lassi is sold out by ten. Who are these people?', 'Foodys at 7? Someone’s birthday, obviously.', 'Dei, you’re in my lab batch, right?',
+  'Outing approved by the proctor on VTOP. Chennai this weekend!', 'Riviera proshow tickets went up again.', 'Club recruitment stalls in the SMV lane — come, yaar.',
+  'Slow walkers on the way to PRP, I swear.', 'PRP to GDN in ten minutes? In this heat? No.', 'Sunscreen or you’re dead. Vellore sun is personal.',
+  'Monkey took my Lays packet near the courts. Respect, honestly.', 'Did you see the cat in the SJT lift? It rides to the 8th floor.', 'Saturday is a working day? Again?',
+  'Room counselling at Anna Audi tomorrow. NCGPA, be kind.', 'Semback is a myth. Right? Right??', 'Yellow-tag invigilator was strict today, pa.',
+  'Bro, which slot did you get for DSA?', 'Auto anna wanted ₹300 to Katpadi. Walked.', 'Laundry: wash 31 of 44. Rationing now.',
 ];
+const HI_RUSH = ['In-time in ten minutes, RUN.', 'It’s not curfew, it’s CARE FOR U. Walk faster.', 'Face scan by nine or my name goes in the register.', 'Last shuttle’s gone, we’re sprinting.'];
+const HI_MORN = ['8 a.m. slot. SJT lift queue. Pray for me.', 'Breakfast? Skipped. Attendance > food.', 'Is the lift even working today?'];
+const HI_NIGHT = ['Night canteen? F block chilli parotta.', 'Wi-Fi goes at 12:30, download everything now.', 'Warden’s doing rounds, go in da.', 'Proodle paid night mess or Maggi in the room?'];
+const HI_EVE = ['Birthday at Foodys, cake on the face incoming.', 'Match screening at Foodys tonight!', 'Lassi first, then library?'];
+const WORK = {
+  guard: { day: ['ID card, please. Every time.', '“Shorts not allowed this side, thambi.”', 'Parcel? Main Gate counter, sir.', 'No Rapido inside campus, sir.'], night: ['Phweeet! In-time, in-time! Hostel-ku po.', 'It’s past nine, pa. Hostel.', 'ID card? At this hour?'] },
+  mess: { day: ['Sambar more? Rasam more?', 'Token first, then plate.', 'Sunday biryani — come early.', 'Non-veg counter, that side.'] },
+  akka: { day: ['Puppies already ate. You eat also, ma.', 'Don’t give them chips, okay?', 'That one is the naughty one.'] },
+  dhobi: { day: ['Token number? Bag colour?', 'Folded, not ironed, pa.', '44 washes a year. Count properly.', 'Collect day after tomorrow.'] },
+};
 
-/* ---------- where people hang out, by time of day: [name, x, z, radius, day, evening, night] */
+/* ---------- where people hang out, by time of day: [name, x, z, radius, day, evening, night, type]
+   type: aca = academic side (common areas close ~8 PM), food = Foodys (closes 9 PM), lib = library (night pass till
+   12:30), gate, mh / lh = men's / ladies' hostels (everyone heads home for the 9 PM in-time) */
 const HOT = [
-  ['TT', -74, 175, 70, 1, 0.6, 0.04], ['TT food court', -130, 205, 35, 0.6, 0.8, 0.1], ['SJT', 396, 128, 70, 1, 0.45, 0.03],
-  ['MB', -468, 335, 55, 0.7, 0.15, 0.02], ['SMV', -267, 348, 45, 0.6, 0.15, 0.02], ['Library', -363, 250, 40, 0.45, 0.35, 0.03],
-  ['Foodys', -202, 345, 40, 0.55, 0.8, 0.25], ['Greenos', -192, 275, 30, 0.3, 0.45, 0.05], ['PRP', 640, 110, 70, 0.55, 0.15, 0.02],
-  ['GDN', -572, 250, 45, 0.4, 0.1, 0.01], ['Main Gate', -463, 365, 45, 0.3, 0.35, 0.08], ['MH west', -230, -80, 90, 0.12, 0.9, 0.55],
-  ['MH centre', -90, -120, 80, 0.12, 0.8, 0.5], ['MH east', 330, -150, 90, 0.1, 0.8, 0.5], ['MH mess', 440, -200, 60, 0.1, 0.75, 0.3],
-  ['LH south', -190, 410, 60, 0.1, 0.7, 0.4], ['LH TT', 160, 95, 70, 0.15, 0.6, 0.35], ['Food Park', -239, -30, 35, 0.15, 0.7, 0.3],
-  ['Enzo', -144, -62, 30, 0.1, 0.55, 0.45], ['Chillout', 484, -170, 35, 0.1, 0.6, 0.3], ['MH courts', -300, 16, 40, 0.05, 0.55, 0.05],
+  ['TT', -74, 175, 70, 1, 0.5, 0.02, 'aca'], ['TT food court', -130, 205, 35, 0.6, 0.6, 0.05, 'aca'], ['SJT', 396, 128, 70, 1, 0.4, 0.02, 'aca'],
+  ['MB', -468, 335, 55, 0.7, 0.12, 0.01, 'aca'], ['SMV', -267, 348, 45, 0.6, 0.3, 0.02, 'aca'], ['Library', -363, 250, 40, 0.45, 0.35, 0.25, 'lib'],
+  ['Foodys', -202, 345, 40, 0.5, 1.6, 0.1, 'food'], ['Greenos', -192, 275, 30, 0.3, 0.5, 0.03, 'aca'], ['PRP', 640, 110, 70, 0.55, 0.12, 0.01, 'aca'],
+  ['GDN', -572, 250, 45, 0.45, 0.08, 0.01, 'aca'], ['Main Gate', -463, 365, 45, 0.3, 0.35, 0.05, 'gate'], ['SJT Foodys', 450, 110, 30, 0.5, 0.8, 0.05, 'food'],
+  ['MH west', -230, -80, 90, 0.12, 0.9, 0.55, 'mh'], ['MH centre', -90, -120, 80, 0.12, 0.8, 0.5, 'mh'], ['MH east', 330, -150, 90, 0.1, 0.8, 0.5, 'mh'],
+  ['MH mess', 440, -200, 60, 0.1, 0.75, 0.3, 'mh'], ['LH south', -190, 410, 60, 0.1, 0.7, 0.4, 'lh'], ['LH TT', 160, 95, 70, 0.15, 0.6, 0.35, 'lh'],
+  ['Food Park', -239, -30, 35, 0.15, 0.7, 0.35, 'mh'], ['Enzo', -144, -62, 30, 0.1, 0.55, 0.45, 'mh'], ['Chillout', 484, -170, 35, 0.1, 0.6, 0.3, 'mh'],
+  ['MH courts', -300, 16, 40, 0.05, 0.55, 0.05, 'mh'], ['OFW', -356, -81, 30, 0.15, 0.8, 0.4, 'mh'], ['M block', 430, -103, 30, 0.1, 0.7, 0.35, 'mh'],
 ];
 const smooth = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+const RUSH = (h) => h >= 20.6 && h < 21.08; // the 8:45 PM dash for the 9 PM in-time
 function phaseOf(h) {
   const day = smooth(6.5, 8, h) * (1 - smooth(17, 18.5, h));
   const eve = smooth(16.5, 18, h) * (1 - smooth(22, 23.6, h));
-  return { day, eve, night: Math.max(0, 1 - day - eve), act: 0.1 + 0.9 * Math.min(1, day + eve) };
+  return { day, eve, night: Math.max(0, 1 - day - eve), act: (0.1 + 0.9 * Math.min(1, day + eve)) * (1 - 0.45 * smooth(21, 21.6, h)) };
 }
+function gateOf(type, h) {
+  if (type === 'aca') return smooth(6.8, 7.6, h) * (1 - smooth(19.5, 20.2, h));
+  if (type === 'food') return smooth(6.5, 7.5, h) * (1 - smooth(20.6, 21.05, h));
+  if (type === 'lib') return h < 0.5 || h >= 7.5 ? 1 : 0;
+  if (type === 'gate') return 1 - 0.9 * smooth(20.5, 21, h);
+  return RUSH(h) ? 3 : 1;
+}
+// the railway splits campus: men's hostels north, academic blocks + ladies' hostels south (approximate line, x → z)
+const RAIL = [[-900, 150], [-612, 112], [-202, 65], [299, 2], [850, -145], [1300, -270]];
+const railZ = (x) => { for (let i = 1; i < RAIL.length; i++) if (x <= RAIL[i][0] || i === RAIL.length - 1) { const a = RAIL[i - 1], b = RAIL[i]; return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]); } return 0; };
 
 /* ================================================================== dogs & birds */
 
@@ -268,6 +301,7 @@ function buildDogGeo() {
     P.push(rigPart(new THREE.BoxGeometry(0.06, 0.04, 0.08), 1, L, 0, { at: [x, 0.02, z + 0.015] }));
   }
   P.push(rigPart(new THREE.CylinderGeometry(0.018, 0.03, 0.32, 5), 0, 5, 0, { at: [0, 0.62, -0.38], rot: [-0.75, 0, 0] }));
+  P.push(rigPart(new THREE.TorusGeometry(0.075, 0.018, 4, 10), 2, 6, 0, { at: [0, 0.6, 0.27], rot: [Math.PI / 2 - 0.6, 0, 0] })); // collar (red on some dogs)
   return rigMerge(P);
 }
 
@@ -297,17 +331,36 @@ function buildCrowGeo() {
   }
   return rigMerge(P);
 }
-function buildEgretGeo() {
-  const P = [];
-  P.push(rigPart(new THREE.SphereGeometry(0.13, 7, 5), 0, 0, 0, { at: [0, 0.62, 0], scale: [0.7, 0.75, 1.5] }));
-  P.push(rigPart(new THREE.BoxGeometry(0.1, 0.02, 0.18), 0, 0, 0, { at: [0, 0.6, -0.24], rot: [0.35, 0, 0] }));
-  P.push(rigPart(new THREE.CylinderGeometry(0.025, 0.035, 0.34, 5), 0, 3, 0, { at: [0, 0.82, 0.16], rot: [0.35, 0, 0] }));
-  P.push(rigPart(new THREE.SphereGeometry(0.045, 6, 5), 0, 3, 0, { at: [0, 0.98, 0.22] }));
-  P.push(rigPart(new THREE.ConeGeometry(0.016, 0.13, 4), 6, 3, 0, { at: [0, 0.97, 0.32], rot: [Math.PI / 2, 0, 0] }));
-  for (const s of [-1, 1]) {
-    P.push(rigPart(new THREE.BoxGeometry(0.42, 0.018, 0.22), 0, s < 0 ? 1 : 2, 0, { at: [s * 0.24, 0.66, 0] }));
-    P.push(rigPart(new THREE.CylinderGeometry(0.01, 0.01, 0.52, 3), 5, 0, 0, { at: [s * 0.04, 0.26, 0] }));
+// Bonnet macaque (faces +z). limbs 1 L arm, 2 R arm, 3 L leg, 4 R leg, 5 head, 6 tail. iAnim: phase, walk amp, sit, drink.
+const MONKEY_RIG = /* glsl */ `
+void rigApply(inout vec3 p, inout vec3 n) {
+  float ph = iAnim.x, amp = iAnim.y, sit = iAnim.z, drink = iAnim.w;
+  float L = aRig.y, s = sin(ph);
+  if (L > 0.5 && L < 4.5) {
+    float front = L < 2.5 ? 1. : 0.;
+    float sg = (L < 1.5 || L > 3.5) ? 1. : -1.;
+    float a = s * sg * 0.6 * amp * (1. - sit) + sit * (front > 0.5 ? 1.0 - drink * 0.6 : -1.5);
+    rot(p, n, vec3(0., 0.3, front > 0.5 ? 0.14 : -0.12), rX(a));
+  } else if (L > 4.5 && L < 5.5) {
+    rot(p, n, vec3(0., 0.42, 0.2), rX(sit * 1.0 + drink * (0.55 + 0.25 * max(0., sin(ph * 1.7)))));
+  } else if (L > 5.5) {
+    rot(p, n, vec3(0., 0.36, -0.22), rX(sin(ph * 0.6) * 0.15 + sit * 0.9) * rZ(sin(ph * 0.45) * 0.3));
   }
+  if (L < 2.5 || L > 4.5) rot(p, n, vec3(0., 0.3, -0.12), rX(-1.05 * sit));
+  p.y += abs(cos(ph)) * 0.02 * amp - sit * 0.21;
+}`;
+function buildMonkeyGeo() {
+  const P = [];
+  P.push(rigPart(new THREE.CapsuleGeometry(0.1, 0.24, 3, 7), 0, 0, 0, { at: [0, 0.34, 0.01], rot: [Math.PI / 2, 0, 0], scale: [0.9, 1, 1] }));
+  P.push(rigPart(new THREE.SphereGeometry(0.085, 8, 6), 0, 5, 0, { at: [0, 0.46, 0.22] }));
+  P.push(rigPart(new THREE.SphereGeometry(0.055, 7, 5), 1, 5, 0, { at: [0, 0.445, 0.275], scale: [1, 0.9, 0.7] }));
+  for (const s of [-1, 1]) P.push(rigPart(new THREE.SphereGeometry(0.025, 5, 4), 1, 5, 0, { at: [s * 0.08, 0.47, 0.21] }));
+  P.push(rigPart(new THREE.SphereGeometry(0.06, 6, 4, 0, Math.PI * 2, 0, Math.PI * 0.5), 2, 5, 0, { at: [0, 0.5, 0.21], scale: [1, 0.5, 1.1] })); // the bonnet
+  for (const [x, z, L] of [[-0.07, 0.14, 1], [0.07, 0.14, 2], [-0.07, -0.12, 3], [0.07, -0.12, 4]]) {
+    P.push(rigPart(new THREE.CylinderGeometry(0.028, 0.022, 0.3, 5), 0, L, 0, { at: [x, 0.16, z] }));
+    P.push(rigPart(new THREE.BoxGeometry(0.05, 0.03, 0.07), 1, L, 0, { at: [x, 0.015, z + 0.015] }));
+  }
+  P.push(rigPart(new THREE.CylinderGeometry(0.012, 0.022, 0.48, 5), 0, 6, 0, { at: [0, 0.36 + 0.17, -0.22 - 0.17], rot: [-0.8, 0, 0] }));
   return rigMerge(P);
 }
 
@@ -317,6 +370,15 @@ export default async function life(ctx) {
   const { scene, world, data, camera, ui, player, me, regOf } = ctx;
   const quality = Math.min(1, Math.max(0.3, +ctx.quality || 1));
   const R = rng(20260303);
+  const placeBy = (re) => world.places.find((q) => re.test(q.name));
+  // a spot just outside a place's main door (falls back to the nearest free point to the place)
+  const doorOf = (p, out = 1.6) => {
+    const en = p?.b?.entrance;
+    if (en) { const [x, z] = world.collide(en.mx + en.nx * out, en.mz + en.nz * out, 0.4); return [x, z, Math.atan2(en.nx, en.nz)]; }
+    if (!p) return null;
+    const [x, z] = world.collide(p.x + 1.5, p.z + 1.5, 0.5);
+    return [x, z, R() * 6.28];
+  };
 
   /* ---------- walk graph from campus roads (nodes snap where polylines share points) */
   const LAT = { footway: [0.25, 0.75], path: [0.2, 0.55], steps: [0.2, 0.6], track: [0.6, 1.2], pedestrian: [0.6, 1.9], service: [2.0, 2.35], residential: [2.7, 3.1], unclassified: [2.7, 3.1] };
@@ -355,7 +417,7 @@ export default async function life(ctx) {
   });
 
   /* ---------- people */
-  const N = Math.max(40, Math.round(150 * quality));
+  const N = Math.max(60, Math.round(190 * quality));
   const crowd = makeStudentCrowd(N, 'student');
   scene.add(crowd.mesh);
   // Only students near the camera are drawn: they're packed into the first instance slots each frame and
@@ -369,51 +431,116 @@ export default async function life(ctx) {
     applyLook(crowd, i, look); slotOwner[i] = i;
     const names = look.female ? FEMALE : MALE;
     S.push({
-      i, look, reg: makeReg(r), name: names[Math.floor(r() * names.length)],
-      kind: 'walk', x: 0, z: 0, h: r() * 6.28, ph: r() * 10, amp: 0, pose: 0,
+      i, look, reg: makeReg(r), name: names[Math.floor(r() * names.length)], home: look.female ? 'lh' : 'mh',
+      kind: 'walk', x: 0, z: 0, h: r() * 6.28, ph: r() * 10, amp: 0, pose: 0, win: null,
       e: 0, dir: 0, s: 0, v: 1.05 + r() * 0.5, lat: 0, latK: r(), goal: 0, idle: 0, talk: 0,
       local: r() < 0.38, on: false, rank: r(), tx: 0, tz: 0,
     });
   }
-
-  // sitting groups on lawns and standing chats at entrances
-  const GROUPS = [
-    ['sit', -192, 268, 4], ['sit', -150, 162, 4], ['sit', -392, 382, 4], ['sit', -84, 100, 3], ['sit', -120, 112, 3], ['sit', 330, 240, 4],
-    ['stand', -95, 186, 3], ['stand', -205, 342, 3], ['stand', 382, 140, 3], ['stand', -455, 340, 2],
-  ];
+  const recast = (st, female, seed) => { // a fixed-role person: new look and a matching name
+    const r = rng(hashStr(seed));
+    st.look = randomLook(r, female);
+    st.name = (female ? FEMALE : MALE)[Math.floor(r() * (female ? FEMALE : MALE).length)];
+    st.home = female ? 'lh' : 'mh';
+  };
   let si = 0;
-  const groupCount = quality < 0.8 ? 6 : GROUPS.length;
-  for (let g = 0; g < groupCount && si < N - 30; g++) {
-    const [kind, gx0, gz0, n] = GROUPS[g];
-    // nudge the group centre out of buildings and trees
-    const [gx, gz] = world.collide(gx0, gz0, 2.2);
-    for (let k = 0; k < n && si < N - 30; k++, si++) {
-      const st = S[si];
+  const RESERVE = 70; // always keep this many free walkers
+  const ALLDAY = [[7, 20.4]];
+  const inWin = (win, h) => win.some(([a, b]) => (a <= b ? h >= a && h < b : h >= a || h < b));
+
+  // sitting groups on lawns, standing chats at entrances, the Foodys evening crowd, the M-block puff crowd
+  const GROUPS = [
+    ['sit', -192, 268, 4, ALLDAY], ['sit', -150, 162, 4, ALLDAY], ['sit', -392, 382, 4, ALLDAY], ['sit', -84, 100, 3, ALLDAY], ['sit', -120, 112, 3, ALLDAY], ['sit', 330, 240, 4, ALLDAY],
+    ['stand', -95, 186, 3, [[7.5, 20]]], ['stand', -205, 342, 3, [[7.5, 21]]], ['stand', 382, 140, 3, [[7.5, 20]]], ['stand', -455, 340, 2, [[7.5, 21]]],
+    ['stand', -196, 330, 4, [[17, 21]]], ['stand', -214, 353, 3, [[17.5, 21]]], ['sit', -186, 340, 4, [[18, 21]]], // Foodys after class
+    ['stand', 438, -96, 5, [[16, 19.5]]], // the M-block puff counter
+  ];
+  // couples: SMV, the TT and Anna Audi basketball courts, the dark side of Foodys — after 7 PM, until the in-time dash
+  const COUPLES = [['pair', -262, 342], ['pair', -219, 330], ['pairsit', -178, 182], ['pairsit', -418, 228], ['pair', -300, 360]];
+  const nGroups = quality < 0.8 ? 8 : GROUPS.length;
+  const take = () => (si < N - RESERVE ? S[si++] : null);
+  for (let g = 0; g < nGroups; g++) {
+    const [kind, gx0, gz0, n, win] = GROUPS[g];
+    const [gx, gz] = world.collide(gx0, gz0, 2.2); // nudge the group centre out of buildings and trees
+    for (let k = 0; k < n; k++) {
+      const st = take(); if (!st) break;
       const a = (k / n) * Math.PI * 2 + g;
       const rad = kind === 'sit' ? 1.05 : 0.75;
-      st.kind = kind; st.x = gx + Math.cos(a) * rad; st.z = gz + Math.sin(a) * rad;
+      st.kind = kind; st.x = gx + Math.cos(a) * rad; st.z = gz + Math.sin(a) * rad; st.win = win;
       st.h = Math.atan2(gx - st.x, gz - st.z) + (R() - 0.5) * 0.4;
       st.pose = kind === 'sit' ? 1 : 0; st.amp = kind === 'sit' ? 0 : 0.04; st.local = false;
     }
   }
+  COUPLES.forEach(([kind, cx0, cz0], c) => {
+    if (quality < 0.8 && c > 2) return;
+    const [cx, cz] = world.collide(cx0, cz0, 1.2);
+    const a = R() * 6.28, sit = kind === 'pairsit';
+    for (let k = 0; k < 2; k++) {
+      const st = take(); if (!st) return;
+      recast(st, k === 0, 'couple' + c + k);
+      const sgn = k ? 1 : -1;
+      if (sit) { st.x = cx + Math.cos(a) * 0.33 * sgn; st.z = cz - Math.sin(a) * 0.33 * sgn; st.h = a; st.pose = 1; }
+      else { st.x = cx + Math.sin(a) * 0.36 * sgn; st.z = cz + Math.cos(a) * 0.36 * sgn; st.h = a + (k ? Math.PI : 0); st.pose = 0; }
+      st.kind = 'pair'; st.amp = sit ? 0 : 0.03; st.local = false; st.win = [[19, 20.8]];
+    }
+  });
 
-  // the SJT lift queue: a line of students outside the SJT entrance before the 8 a.m. theory slot (7:45–8:15 IST)
-  const QUEUE_ON = (h) => h >= 7.75 && h < 8.25;
-  {
-    // SJT's doors face NE onto the road through the low G+1 entrance block in front of the tower (~438,144)
-    const en = world.places.find((q) => q.short === 'SJT')?.b?.entrance;
-    const qnx = en ? en.nx : 0.61, qnz = en ? en.nz : 0.79;
-    const [ex, ez] = world.collide(438 + qnx * 1.4, 144 + qnz * 1.4, 0.4);
-    const QN = quality < 0.8 ? 6 : 9;
-    for (let k = 0; k < QN && si < N - 30; k++, si++) {
-      const st = S[si];
-      // single file along the façade (towards the far end of the portico), each one facing the person ahead
+  // queues: single file along a façade, each one facing the person ahead
+  function makeQueue(x0, z0, qnx, qnz, n, win) {
+    const [ex, ez] = world.collide(x0 + qnx * 1.4, z0 + qnz * 1.4, 0.4);
+    for (let k = 0; k < n; k++) {
+      const st = take(); if (!st) return;
       const d = (R() - 0.5) * 0.25, t = k * 0.8;
       [st.x, st.z] = world.collide(ex + qnx * d - qnz * t, ez + qnz * d + qnx * t, 0.25);
       st.h = Math.atan2(qnz, -qnx) + (R() - 0.5) * 0.4;
-      st.kind = 'queue'; st.pose = 0; st.amp = 0.04; st.local = false;
+      st.kind = 'queue'; st.pose = 0; st.amp = 0.04; st.local = false; st.win = win;
     }
   }
+  // the SJT lift queue before the 8 a.m. theory slot. SJT's doors face NE onto the road through the low entrance block (~438,144)
+  {
+    const en = world.places.find((q) => q.short === 'SJT')?.b?.entrance;
+    makeQueue(438, 144, en ? en.nx : 0.61, en ? en.nz : 0.79, quality < 0.8 ? 6 : 9, [[7.75, 8.25]]);
+  }
+  // the TT xerox queue before CATs (morning and lunch-hour rushes)
+  {
+    const en = world.places.find((q) => q.short === 'TT')?.b?.entrance;
+    if (en) makeQueue(en.mx + en.nz * 4, en.mz - en.nx * 4, en.nx, en.nz, quality < 0.8 ? 5 : 8, [[7.6, 9.1], [12.8, 14.1]]);
+  }
+  // the One Food World queue at lunch and dinner
+  {
+    const ofw = placeBy(/one food world/i);
+    const en = ofw?.b?.entrance;
+    if (ofw) makeQueue(en ? en.mx : ofw.x, en ? en.mz : ofw.z, en ? en.nx : 0, en ? en.nz : 1, quality < 0.8 ? 4 : 6, [[12, 14.5], [18, 22.5]]);
+  }
+
+  /* ---------- staff at their posts: security at the gates, mess annas, the Darling akka, Chota Dhobi akka */
+  const workers = [];
+  function worker(role, label, name, pos, female, colors, hours, seed) {
+    const st = take(); if (!st || !pos) return null;
+    recast(st, female, seed);
+    Object.assign(st.look, colors);
+    if (colors.bag === null) st.look.bag = null;
+    st.kind = 'worker'; st.role = role; st.reg = label; st.name = name; st.local = false;
+    st.x = pos[0]; st.z = pos[1]; st.h = pos[2]; st.h0 = pos[2]; st.pose = 0; st.amp = 0.04; st.win = hours;
+    workers.push(st);
+    return st;
+  }
+  const GUARD = { shirt: '#9cbbe0', pants: '#1f2b45', hair: '#1f2b45', bag: null, specs: false };
+  const gatePlaces = world.places.filter((q) => /\bgate\b/i.test(q.name) && !/fountain/i.test(q.name)).slice(0, 7);
+  gatePlaces.forEach((g, k) => {
+    let pos;
+    if (/^main gate$/i.test(g.name)) pos = [...world.collide(g.x + 9, g.z - 6, 0.5), Math.PI * 0.85];
+    else { const d = doorOf(g, 2.2); pos = d && [d[0], d[1], d[2]]; }
+    worker('guard', 'SECURITY', 'Guard anna', pos, false, GUARD, [[0, 24]], 'guard' + k);
+  });
+  { const sp = data.pois.find((q) => /security point/i.test(q.name || '')); if (sp) worker('guard', 'SECURITY', 'Guard anna', [...world.collide(sp.x, sp.z, 0.5), 0], false, GUARD, [[0, 24]], 'guard-lh'); }
+  const MESSW = { shirt: '#f2efe6', pants: '#f2efe6', bag: null };
+  const messes = world.places.filter((q) => /\bmess\b|darling|caterer|foodc|zenith|srrc|proodle/i.test(q.name) && !/sabari|aunty/i.test(q.name)).slice(0, 5);
+  messes.forEach((m, k) => worker('mess', 'MESS', 'Mess anna', doorOf(m, 1.8), false, MESSW, [[6.5, 22]], 'mess' + k));
+  const darling = placeBy(/^darling$/i) || placeBy(/darling/i);
+  const pupHome = darling ? world.collide(darling.x + 6, darling.z + 5, 1.2) : null;
+  if (pupHome) worker('akka', 'DARLING MESS', 'Darling akka', [pupHome[0] + 1.4, pupHome[1] + 0.6, -1.9], true, { shirt: '#8e2a4a', pants: '#8e2a4a', bag: null }, [[7, 21]], 'akka');
+  world.places.filter((q) => /dhobi/i.test(q.name)).slice(0, 2).forEach((d, k) => worker('dhobi', 'CHOTA DHOBI', 'Dhobi akka', doorOf(d, 1.5), true, { shirt: '#2f7f86', pants: '#2f7f86', bag: null }, [[8, 19]], 'dhobi' + k));
 
   const left = (e, dir) => (dir ? [-e.uz, e.ux] : [e.uz, -e.ux]); // left of travel direction
   const dirOf = (e, dir) => (dir ? [-e.ux, -e.uz] : [e.ux, e.uz]);
@@ -429,10 +556,19 @@ export default async function life(ctx) {
     st.tx = ax + dx * st.s + lx * st.lat; st.tz = az + dz * st.s + lz * st.lat;
     return Math.atan2(dx, dz);
   }
-  let PH = phaseOf(10);
-  const hotW = () => HOT.map((h) => h[4] * PH.day + h[5] * PH.eve + h[6] * PH.night);
-  let W = hotW();
-  const pickHot = () => { let t = 0; for (const w of W) t += w; let u = R() * t; for (let k = 0; k < W.length; k++) if ((u -= W[k]) < 0) return k; return 0; };
+  let PH = phaseOf(10), HNOW = 10;
+  const W = new Float64Array(HOT.length);
+  const hotW = (h) => { HNOW = h; for (let k = 0; k < HOT.length; k++) { const q = HOT[k]; W[k] = (q[4] * PH.day + q[5] * PH.eve + q[6] * PH.night) * gateOf(q[7], h); } };
+  hotW(10);
+  // after the academic side empties out (and during the dash for the in-time) people only head for home
+  const homeOnly = (h) => h >= 20.6 || h < 6;
+  const pickHot = (st) => {
+    const only = st && homeOnly(HNOW) ? st.home : null;
+    let t = 0; for (let k = 0; k < W.length; k++) if (!only || HOT[k][7] === only || HOT[k][7] === 'lib') t += W[k];
+    let u = R() * t;
+    for (let k = 0; k < W.length; k++) { if (only && HOT[k][7] !== only && HOT[k][7] !== 'lib') continue; if ((u -= W[k]) < 0) return k; }
+    return HOT.findIndex((q) => q[7] === (st?.home || 'mh'));
+  };
   function spawnAt(st, node) {
     const es = adj[node];
     if (!es.length) return;
@@ -441,8 +577,8 @@ export default async function life(ctx) {
     targetPos(st); st.x = st.tx; st.z = st.tz;
   }
   function spawn(st) {
-    const k = R() < 0.82 ? pickHot() : -1;
-    st.goal = k >= 0 ? k : pickHot();
+    const k = R() < 0.82 ? pickHot(st) : -1;
+    st.goal = k >= 0 ? k : pickHot(st);
     let node;
     if (k >= 0 && hotNodes[k].length) node = hotNodes[k][Math.floor(R() * hotNodes[k].length)];
     else { do node = Math.floor(R() * nx.length); while (!adj[node].length); }
@@ -458,7 +594,8 @@ export default async function life(ctx) {
       const dx = nx[n] - p.x, dz = nz[n] - p.z, d = Math.hypot(dx, dz);
       if (d < 55 || d > 200) continue;
       if (d < 120 && (dx * fx + dz * fz) / d > 0.2) continue; // don't pop in right in front of the camera
-      st.goal = pickHot();
+      if (homeOnly(HNOW) && (nz[n] > railZ(nx[n])) !== (st.home === 'lh')) continue; // nobody on the wrong side at night
+      st.goal = pickHot(st);
       spawnAt(st, n);
       return true;
     }
@@ -471,7 +608,7 @@ export default async function life(ctx) {
     const g = HOT[st.goal];
     let gx = g[1] - nx[node], gz = g[2] - nz[node];
     const gd = Math.hypot(gx, gz) || 1; gx /= gd; gz /= gd;
-    const pull = gd > g[3] ? 1.6 : 0;
+    const pull = gd > g[3] ? (st.rush ? 4 : 1.6) : 0;
     for (const e of es) {
       if (e === back && es.length > 1) continue;
       const E = edges[e];
@@ -482,31 +619,42 @@ export default async function life(ctx) {
     }
     if (best < 0) best = back;
     placeOnEdge(st, best, edges[best].a === node ? 0 : 1, 0);
-    if (gd < g[3] && R() < 0.04) st.goal = pickHot();
-    if (R() < 0.05) st.idle = 1.5 + R() * 5;
+    if (gd < g[3] && R() < 0.04) st.goal = pickHot(st);
+    if (R() < 0.05 && !st.rush) st.idle = 1.5 + R() * 5;
   }
 
   let lastH = null;
-  function redistribute(h) {
-    PH = phaseOf(h); W = hotW();
+  function retime(h, full) {
+    PH = phaseOf(h); hotW(h);
+    const rush = RUSH(h), cam = camera.position;
     for (const st of S) {
-      if (st.kind === 'walk') { st.on = st.rank < PH.act; if (st.on) spawn(st); }
-      else if (st.kind === 'sit') st.on = h > 7 && h < 21.5;
-      else if (st.kind === 'queue') st.on = QUEUE_ON(h);
-      else st.on = h > 7.5 && h < 22.5;
+      if (st.kind === 'walk') {
+        const on = st.rank < PH.act;
+        if (full) { st.on = on; if (on) spawn(st); continue; }
+        if (on && !st.on) { st.on = true; spawn(st); } else if (!on && st.on) st.on = false;
+        if (!st.on) continue;
+        // the goal closed (academic side after 8, Foodys after 9): head somewhere that's open, i.e. home
+        if (W[st.goal] < 0.002 || (homeOnly(h) && HOT[st.goal][7] !== st.home && HOT[st.goal][7] !== 'lib')) st.goal = pickHot(st);
+        st.rush = rush && HOT[st.goal][7] === st.home && Math.hypot(st.x - HOT[st.goal][1], st.z - HOT[st.goal][2]) > HOT[st.goal][3];
+        // well after the in-time, anyone still on the wrong side of the railway (and out of sight) is home already
+        if (h >= 21.15 && h < 23.9 && (st.z > railZ(st.x)) !== (st.home === 'lh') && (st.x - cam.x) ** 2 + (st.z - cam.z) ** 2 > 140 * 140) spawn(st);
+      } else st.on = inWin(st.win || ALLDAY, h);
     }
   }
 
-  /* ---------- dogs */
+  /* ---------- dogs (some with red collars), the Darling puppies, and two cats (the SJT lift-lobby cat and an LH cat) */
   const dogN = quality < 0.8 ? 8 : 12;
   const dogMats = rigMaterials('dog', DOG_RIG, ['#151210']);
-  const dogs = new RigCrowd(buildDogGeo(), dogMats, dogN);
+  const PUPS = pupHome ? 3 : 0;
+  const sjtEn = world.places.find((q) => q.short === 'SJT')?.b?.entrance;
+  const lhCat = world.places.filter((q) => q.cat === 'hostel-women' && q.b).sort((a, b) => Math.hypot(a.x - 200, a.z - 100) - Math.hypot(b.x - 200, b.z - 100))[0]; // the LH blocks east of TT
+  const CATS = [sjtEn ? [sjtEn.mx + sjtEn.nx * 1.8, sjtEn.mz + sjtEn.nz * 1.8, 'sjt'] : null, lhCat ? [...(doorOf(lhCat, 2) || []).slice(0, 2), 'lh'] : null].filter(Boolean);
+  const dogs = new RigCrowd(buildDogGeo(), dogMats, dogN + PUPS + CATS.length);
   scene.add(dogs.mesh);
   const DOG_ANCHORS = [[-202, 352], [-100, 185], [-440, 372], [382, 150], [-200, -60], [300, -115], [-380, 255], [-192, 285], [630, 125], [-560, 262], [-128, 222], [-180, 385]];
   const COATS = [['#b07a45', '#e8d3b0'], ['#c8955a', '#f1e3c8'], ['#2a2420', '#3d3530'], ['#8a5a32', '#d9c2a0'], ['#e9e2d4', '#c79a6b'], ['#5a3d2a', '#b58a5f'], ['#d4a76a', '#f3e6cc']];
   const D = [];
-  for (let i = 0; i < dogN; i++) {
-    const [ax, az] = DOG_ANCHORS[i];
+  const shadeNear = (ax, az) => {
     let hx = ax, hz = az, bd = 1e9;
     for (const t of world.treeGrid.query(ax, az, 35)) {
       const cx = t[0] + 1.3, cz = t[1] + 0.6;
@@ -514,63 +662,105 @@ export default async function life(ctx) {
       const d = Math.hypot(t[0] - ax, t[1] - az);
       if (Math.hypot(fx - cx, fz - cz) < 0.05 && d < bd) { bd = d; hx = cx; hz = cz; }
     }
-    [hx, hz] = world.collide(hx, hz, 0.5);
+    return world.collide(hx, hz, 0.5);
+  };
+  for (let i = 0; i < dogN; i++) {
+    const [hx, hz] = shadeNear(...DOG_ANCHORS[i]);
     const c = COATS[i % COATS.length];
-    dogs.color(i, 0, c[0]); dogs.color(i, 1, c[1]);
-    D.push({ hx, hz, x: hx, z: hz, h: R() * 6.28, ph: R() * 9, state: 'nap', t: 5 + R() * 30, tx: hx, tz: hz, amp: 0, lie: 1, wag: 0, s: 0.9 + R() * 0.2 });
+    dogs.color(i, 0, c[0]); dogs.color(i, 1, c[1]); dogs.color(i, 2, i % 3 === 0 ? '#c8231e' : c[0]);
+    D.push({ kind: 'dog', hx, hz, x: hx, z: hz, h: R() * 6.28, ph: R() * 9, state: 'nap', t: 5 + R() * 30, tx: hx, tz: hz, amp: 0, lie: 1, wag: 0, s: 0.9 + R() * 0.2, roam: 18 });
   }
+  for (let k = 0; k < PUPS; k++) {
+    const i = D.length, [hx, hz] = [pupHome[0] + (R() - 0.5) * 2, pupHome[1] + (R() - 0.5) * 2];
+    const c = COATS[(k * 3 + 1) % COATS.length];
+    dogs.color(i, 0, c[0]); dogs.color(i, 1, c[1]); dogs.color(i, 2, c[0]);
+    D.push({ kind: 'pup', hx, hz, x: hx, z: hz, h: R() * 6.28, ph: R() * 9, state: 'trot', t: R() * 4, tx: hx, tz: hz, amp: 0, lie: 0, wag: 0.6, s: 0.52, roam: 3 });
+  }
+  CATS.forEach(([x, z, where], k) => {
+    const i = D.length;
+    dogs.color(i, 0, k ? '#7f7f84' : '#d98c3a'); dogs.color(i, 1, k ? '#cfcfd2' : '#f3dfc4'); dogs.color(i, 2, k ? '#7f7f84' : '#d98c3a');
+    D.push({ kind: 'cat', where, hx: x, hz: z, x, z, h: R() * 6.28, ph: R() * 9, state: 'nap', t: 30 + R() * 30, tx: x, tz: z, amp: 0, lie: 1, wag: 0, s: 0.46, roam: 2.5 });
+  });
 
-  /* ---------- birds */
+  /* ---------- crows (no pigeons in Vellore — "all I see are crows") */
   const crowN = quality < 0.8 ? 12 : 22;
   const crows = new RigCrowd(buildCrowGeo(), rigMaterials('crow', birdRig('0.2', '0., 0.22, 0.1'), ['#2a2a2a']), crowN, { shadow: false });
   scene.add(crows.mesh);
   const CB = [];
   const roofSpots = [];
-  for (const [, x, z] of HOT.slice(0, 12)) {
-    for (const b of world.buildingGrid.query(x, z, 70)) {
+  function parapetSpots(list, maxN, y = 0.9) {
+    const out = [];
+    for (const b of list) {
       if (!b.h || b.h < 4 || b.outside) continue;
       const k = Math.floor(R() * b.pts.length), p = b.pts[k], q = b.pts[(k + 1) % b.pts.length];
-      const t = R(), px = p[0] + (q[0] - p[0]) * t, pz = p[1] + (q[1] - p[1]) * t;
+      const t = 0.2 + R() * 0.6, px = p[0] + (q[0] - p[0]) * t, pz = p[1] + (q[1] - p[1]) * t;
       const ex = q[0] - p[0], ez = q[1] - p[1], el = Math.hypot(ex, ez) || 1;
-      // perch on the parapet, facing outwards
       let ox = ez / el, oz = -ex / el;
       if (pointInPoly(px + ox * 0.5, pz + oz * 0.5, b.pts)) { ox = -ox; oz = -oz; }
-      roofSpots.push([px - ox * 0.12, b.h + 0.9, pz - oz * 0.12, Math.atan2(ox, oz)]);
-      if (roofSpots.length > 40) break;
+      out.push([px - ox * 0.12, b.h + y, pz - oz * 0.12, Math.atan2(ox, oz), ex / el, ez / el, el * Math.min(t, 1 - t)]);
+      if (out.length >= maxN) break;
     }
+    return out;
   }
-  const groundSpots = [[-195, 335], [-210, 330], [-128, 214], [-140, 200], [-235, -25], [445, -190], [-150, -55], [-370, 245]];
-  const lake = data.areas.find((a) => a.name === 'VIT Lake') || data.areas.find((a) => a.kind === 'water');
-  const lakeC = lake ? lake.c : [36, 239];
+  for (const [, x, z] of HOT.slice(0, 12)) roofSpots.push(...parapetSpots(world.buildingGrid.query(x, z, 70), 4));
+  const groundSpots = [[-195, 335], [-210, 330], [-128, 214], [-140, 200], [-235, -25], [445, -190], [-150, -55], [-370, 245], [446, -172], [450, -278]];
   for (let i = 0; i < crowN; i++) {
     const r = R();
     const c = { ph: R() * 10, y: 0, x: 0, z: 0, h: R() * 6.28, mode: 'perch', amp: 0.5 + R() * 0.5, t: R() * 5 };
     if (i < 4) { c.mode = 'fly'; c.cx = i % 2 ? -74 : -202; c.cz = i % 2 ? 150 : 330; c.rad = 18 + R() * 25; c.alt = 14 + R() * 12; c.w = (0.18 + R() * 0.12) * (R() < 0.5 ? 1 : -1); c.a = R() * 6.28; }
-    else if (r < 0.6 && roofSpots.length) { const s = roofSpots[Math.floor(R() * roofSpots.length)]; c.x = s[0]; c.y = s[1]; c.z = s[2]; c.h = s[3] + (R() - 0.5); c.amp = 0.25; }
+    else if (r < 0.55 && roofSpots.length) { const s = roofSpots[Math.floor(R() * roofSpots.length)]; c.x = s[0]; c.y = s[1]; c.z = s[2]; c.h = s[3] + (R() - 0.5); c.amp = 0.25; }
     else { const g = groundSpots[i % groundSpots.length]; [c.x, c.z] = world.collide(g[0] + (R() - 0.5) * 6, g[1] + (R() - 0.5) * 6, 0.3); c.mode = 'ground'; }
     crows.color(i, 0, '#1c1c20'); crows.color(i, 1, '#55555c');
     CB.push(c);
   }
-  const egretN = 5; // landmarks.js also puts a few egrets and ducks on the lake
-  const egrets = new RigCrowd(buildEgretGeo(), rigMaterials('egret', birdRig('0.66', '0., 0.66, 0.12'), ['#1d1d1d', '#e8b923']), egretN, { shadow: false });
-  scene.add(egrets.mesh);
-  const EB = [];
-  if (lake) {
-    const pts = lake.pts;
-    let per = 0; const segL = [];
-    for (let k = 0; k < pts.length; k++) { const p = pts[k], q = pts[(k + 1) % pts.length]; const l = Math.hypot(q[0] - p[0], q[1] - p[1]); segL.push(l); per += l; }
-    for (let i = 0; i < egretN; i++) {
-      egrets.color(i, 0, '#f6f6f2');
-      if (i === egretN - 1) { EB.push({ mode: 'fly', a: R() * 6.28, rad: 30, alt: 7, cx: lakeC[0], cz: lakeC[1], ph: 0, w: 0.12 }); continue; }
-      let u = R() * per, k = 0;
-      while (u > segL[k]) { u -= segL[k]; k = (k + 1) % pts.length; }
-      const p = pts[k], q = pts[(k + 1) % pts.length], t = u / (segL[k] || 1);
-      let x = p[0] + (q[0] - p[0]) * t, z = p[1] + (q[1] - p[1]) * t;
-      const dx = lakeC[0] - x, dz = lakeC[1] - z, d = Math.hypot(dx, dz) || 1;
-      x += (dx / d) * 0.9; z += (dz / d) * 0.9; // just into the shallows
-      EB.push({ mode: 'wade', x, z, h: Math.atan2(dx, dz) + (R() - 0.5) * 2, ph: R() * 10, amp: 0.4 + R() * 0.5 });
+
+  /* ---------- monkeys: drinking from the water-tank tap by the basketball courts, on hostel parapets, raiding near MH */
+  const monkeyMats = rigMaterials('monkey', MONKEY_RIG, ['#000']);
+  const MK = [];
+  // a black Sintex tank on a brick stand with a tap, beside a court
+  const tankParts = [];
+  const paint = (g, col) => { const c = new THREE.Color(col), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g.index ? g.toNonIndexed() : g; };
+  function besideArea(name, prefer) {
+    const a = data.areas.find((q) => q.name === name);
+    if (!a) return null;
+    let best = null;
+    for (let k = 0; k < 16; k++) {
+      const ang = prefer + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.4;
+      const dx = Math.cos(ang), dz = Math.sin(ang);
+      let r = 2;
+      while (r < 80 && pointInPoly(a.c[0] + dx * r, a.c[1] + dz * r, a.pts)) r += 1;
+      const x = a.c[0] + dx * (r + 1.6), z = a.c[1] + dz * (r + 1.6);
+      const [fx, fz] = world.collide(x, z, 0.9);
+      if (Math.hypot(fx - x, fz - z) < 0.05) { best = [x, z, ang]; break; }
     }
+    return best;
   }
+  const taps = [besideArea('Anna Audi Basketball Court 1', Math.PI * 0.5), besideArea('TT Basketball Court', -Math.PI * 0.5)].filter(Boolean);
+  for (const [x, z, ang] of taps) {
+    const m = new THREE.Matrix4().makeRotationY(-ang + Math.PI / 2).setPosition(x, 0, z);
+    const add = (g, col) => tankParts.push(paint(g, col).applyMatrix4(m));
+    add(new THREE.BoxGeometry(1.3, 1.1, 1.3).translate(0, 0.55, 0), '#a5553d');
+    add(new THREE.CylinderGeometry(0.62, 0.66, 1.25, 14).translate(0, 1.73, 0), '#1d1f22');
+    add(new THREE.CylinderGeometry(0.22, 0.3, 0.1, 10).translate(0, 2.4, 0), '#1d1f22');
+    add(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 5).translate(0.4, 0.55, 0.72), '#9aa0a6');
+    add(new THREE.BoxGeometry(0.06, 0.06, 0.2).translate(0.4, 0.55, 0.85), '#9aa0a6');
+    add(new THREE.CylinderGeometry(0.42, 0.42, 0.012, 12).translate(0.4, 0.006, 1.15), '#5d6b73');
+    world.addCircleCollider(x, z, 0.95);
+    const tx = x + Math.cos(ang) * 1.05 + Math.sin(ang) * 0.4, tz = z + Math.sin(ang) * 1.05 - Math.cos(ang) * 0.4; // in front of the tap
+    MK.push({ mode: 'tap', x: tx, z: tz, hx: tx, hz: tz, y: 0, h: Math.atan2(x + Math.sin(ang) * 0.4 - tx, z - Math.cos(ang) * 0.4 - tz), ph: R() * 9, amp: 0, sit: 1, drink: 1, t: R() * 5 });
+  }
+  if (tankParts.length) {
+    const tank = new THREE.Mesh(mergeGeometries(tankParts.map((g) => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); return g; })), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
+    tank.castShadow = true; tank.receiveShadow = true; tank.userData.layer = 'life';
+    scene.add(tank);
+  }
+  const mhBlocks = [];
+  for (const q of world.places) if (q.cat === 'hostel-men' && q.b && !/mess/i.test(q.name)) mhBlocks.push(q.b);
+  for (const s of parapetSpots(mhBlocks.sort(() => R() - 0.5), quality < 0.8 ? 3 : 5, 0.9)) MK.push({ mode: 'ledge', x: s[0], z: s[2], y: s[1], h: s[3] + (R() - 0.5) * 0.6, ox: s[0], oz: s[2], ex: s[4], ez: s[5], span: Math.max(0.5, s[6] - 0.5), u: 0, ph: R() * 9, amp: 0, sit: 1, drink: 0, t: 5 + R() * 20 });
+  for (const [ax, az] of [[452, -238], [370, -190]].slice(0, quality < 0.8 ? 1 : 2)) { const [x, z] = world.collide(ax, az, 0.5); MK.push({ mode: 'ground', x, z, y: 0, hx: x, hz: z, tx: x, tz: z, h: R() * 6.28, ph: R() * 9, amp: 0, sit: 1, drink: 0, t: 3 + R() * 8 }); }
+  const monkeys = new RigCrowd(buildMonkeyGeo(), monkeyMats, Math.max(1, MK.length));
+  for (let i = 0; i < MK.length; i++) { monkeys.color(i, 0, i % 3 ? '#8a7864' : '#9b8a74'); monkeys.color(i, 1, '#d8a48b'); monkeys.color(i, 2, '#6f5f4e'); }
+  scene.add(monkeys.mesh);
 
   /* ---------- name tags (DOM) */
   const tagsEl = document.getElementById('tags');
@@ -595,6 +785,7 @@ export default async function life(ctx) {
     return world.rayBlock(c, dx, dy, dz, d - 0.6) < d - 0.7;
   }
   const near = [];
+  const placed = [];
   function updateTags(play) {
     const p = player.pos;
     near.length = 0;
@@ -637,16 +828,30 @@ export default async function life(ctx) {
     for (const [T, x, y] of placed) { T.el.style.left = x.toFixed(1) + 'px'; T.el.style.top = y.toFixed(1) + 'px'; }
     placed.length = 0;
   }
-  const placed = [];
 
-  /* ---------- say hi / pet a dog (E) */
+  /* ---------- say hi / pet a dog / watch a monkey (E) */
   let hiTarget = null;
+  const visible = (dg) => dg.kind !== 'cat' || dg.where !== 'sjt' || catOn;
   function nearestFriend() {
     const p = player.pos;
     let best = null, bd = 3.2;
     for (const st of S) { if (!st.on) continue; const d = Math.hypot(st.x - p.x, st.z - p.z); if (d < bd) { bd = d; best = st; } }
-    for (const dg of D) { const d = Math.hypot(dg.x - p.x, dg.z - p.z); if (d < Math.min(bd, 2.6)) { bd = d; best = dg; } }
+    for (const dg of D) { if (!visible(dg)) continue; const d = Math.hypot(dg.x - p.x, dg.z - p.z); if (d < Math.min(bd, 2.6)) { bd = d; best = dg; } }
+    for (const m of MK) { if (m.y > 1) continue; const d = Math.hypot(m.x - p.x, m.z - p.z); if (d < Math.min(bd, 4)) { bd = d; best = m; } }
     return best;
+  }
+  const pickOf = (a) => a[Math.floor(Math.random() * a.length)];
+  function lineFor(st) {
+    const h = HNOW;
+    if (st.kind === 'worker') { const w = WORK[st.role]; return pickOf((h >= 20.75 || h < 5) && w.night ? w.night : w.day); }
+    if (st.kind === 'pair') return pickOf(['“We’re just studying.” There are no books.', 'Two cold coffees and a shared earphone.', '“Fifteen more minutes, then in-time.”']);
+    if (Math.random() < 0.55) {
+      if (RUSH(h)) return pickOf(HI_RUSH);
+      if (h >= 7.4 && h < 8.3) return pickOf(HI_MORN);
+      if (h >= 21.1 || h < 5) return pickOf(HI_NIGHT);
+      if (h >= 17 && h < 21 && Math.hypot(st.x + 202, st.z - 345) < 60) return pickOf(HI_EVE);
+    }
+    return pickOf(HI);
   }
   // The prompt and E use the same target: the friend picked when the prompt was last drawn (ui refreshes it every
   // 10 frames). If a layer ahead of us in the chain claimed the prompt, our pick goes stale and E passes through.
@@ -655,22 +860,35 @@ export default async function life(ctx) {
   ui.promptOverride = () => {
     hiTarget = ui.state === 'play' && !ui.vitRiding ? nearestFriend() : null;
     hiFrame = frame;
+    // the layers underneath (gameplay: order food, mess menu, xerox, check in) win unless you walk right up to someone
+    const prev = prevPrompt?.() ?? null;
+    if (prev && hiTarget && (hiTarget.kind === 'worker' || hiTarget.kind === 'queue' || Math.hypot(hiTarget.x - player.pos.x, hiTarget.z - player.pos.z) > 0.95)) hiTarget = null;
     if (hiTarget) {
-      if (hiTarget.reg) return `<kbd>E</kbd>Say hi to ${hiTarget.name} <span style="opacity:.6;font-family:var(--mono, monospace);font-size:.85em">${hiTarget.reg}</span>`;
-      return '<kbd>E</kbd>Pet the campus dog';
+      if (hiTarget.reg) return `<kbd>E</kbd>${hiTarget.kind === 'worker' ? 'Talk to' : 'Say hi to'} ${hiTarget.name} <span style="opacity:.6;font-family:var(--mono, monospace);font-size:.85em">${hiTarget.reg}</span>`;
+      if (hiTarget.mode) return '<kbd>E</kbd>Watch the monkey <span style="opacity:.6">(from a distance)</span>';
+      return `<kbd>E</kbd>Pet the ${hiTarget.kind === 'cat' ? 'cat' : hiTarget.kind === 'pup' ? 'puppy' : 'campus dog'}`;
     }
-    return prevPrompt?.() ?? null;
+    return prev;
   };
+  const PET = {
+    dog: ['Thump, thump. The tail approves.', 'It rolls over for a belly rub. Hella chill, as advertised.', 'It sniffs your ID card and decides you’re a fresher.', 'Certified good dog. Probably a senior.'],
+    pup: ['The Darling akkas already fed it. It checks your pockets anyway.', 'A puppy attacks your shoelace with full commitment.', 'Three puppies, one of you. You lose.'],
+    cat: ['It accepts exactly one pat, then goes back to waiting for the lift.', 'It has taken the SJT lift to the 8th floor more times than you.', 'A slow blink. You have been approved.'],
+  };
+  const MONKEY = ['It drinks from the tank tap like it pays the water bill.', 'It eyes your Lays packet. You put it away.', 'A crow lands nearby. The monkey wins the stare-off.', 'It sits on the parapet like it owns the block. It does.'];
   ui.interactOverride = () => {
     if (ui.state === 'play' && !ui.vitRiding && hiTarget && frame - hiFrame <= 15) {
       const t = hiTarget, p = player.pos;
       if (t.reg) {
         t.talk = 5; t.h = Math.atan2(p.x - t.x, p.z - t.z);
-        const line = HI[Math.floor(Math.random() * HI.length)];
-        ui.toast(`${t.name} · ${t.reg}`, line);
+        ui.toast(`${t.name} · ${t.reg}`, lineFor(t));
+      } else if (t.mode) {
+        t.look = 3;
+        ui.toast('Bonnet macaque', pickOf(MONKEY));
       } else {
         t.state = 'greet'; t.t = 6; t.h = Math.atan2(p.x - t.x, p.z - t.z);
-        ui.toast('Campus dog', ['Thump, thump. The tail approves.', 'It rolls over for a belly rub. Classic.', 'It sniffs your ID card and decides you\'re a fresher.', 'Certified good dog. Probably a senior.'][Math.floor(Math.random() * 4)]);
+        ui.toast(t.kind === 'cat' ? (t.where === 'sjt' ? 'The SJT lift cat' : 'An LH cat') : t.kind === 'pup' ? 'Darling mess puppy' : 'Campus dog', pickOf(PET[t.kind]));
+        ui.gameplay?.bump?.('pet');
       }
       return true;
     }
@@ -678,25 +896,19 @@ export default async function life(ctx) {
   };
 
   /* ---------- per-frame */
-  let frame = 0, recycleT = 0;
+  let frame = 0, recycleT = 0, catOn = true;
   function update(dt, f) {
     frame++;
     const h = f.hours ?? 12;
-    if (lastH == null || Math.abs(((((h - lastH) % 24) + 36) % 24) - 12) > 1) { redistribute(h); lastH = h; }
-    else if (frame % 120 === 0) { // drift with the clock: re-roll goals, toggle who is out
-      PH = phaseOf(h); W = hotW();
-      for (const st of S) if (st.kind === 'queue') st.on = QUEUE_ON(h);
-      else if (st.kind === 'walk') {
-        const on = st.rank < PH.act;
-        if (on && !st.on) { st.on = true; spawn(st); } else if (!on && st.on) st.on = false;
-      }
-      lastH = h;
-    }
+    if (lastH == null || Math.abs(((((h - lastH) % 24) + 36) % 24) - 12) > 1) { retime(h, true); lastH = h; }
+    else if (frame % 120 === 0) { retime(h, false); lastH = h; } // drift with the clock: re-roll goals, toggle who is out
+    catOn = Math.floor(h * 2) % 3 !== 0; // the SJT cat is only there some of the time
     const p = player.pos;
     const play = ui.state === 'play';
     // a touch of self-light after dark keeps people readable in the low-poly night
     crowd.mats.uniforms.uGlow.value = f.night * 0.07;
     dogMats.uniforms.uGlow.value = f.night * 0.07;
+    monkeyMats.uniforms.uGlow.value = f.night * 0.05;
     // keep a share of walkers around the player so wherever you are, the campus is alive
     recycleT -= dt;
     if (recycleT <= 0 && play) {
@@ -713,7 +925,7 @@ export default async function life(ctx) {
         if (st.talk > 0) st.talk -= dt;
         else if (st.idle > 0) st.idle -= dt;
         else {
-          speed = st.v;
+          speed = st.rush ? st.v * 1.9 : st.v;
           // step around the player instead of through them
           const dpx = p.x - st.x, dpz = p.z - st.z, dp = dpx * dpx + dpz * dpz;
           if (dp < 1.6 && (dpx * Math.sin(st.h) + dpz * Math.cos(st.h)) > 0) speed *= 0.4;
@@ -732,23 +944,30 @@ export default async function life(ctx) {
         const dpx = st.x - p.x, dpz = st.z - p.z, dp = Math.hypot(dpx, dpz);
         if (dp < 0.75 && dp > 1e-3) { st.x = p.x + (dpx / dp) * 0.75; st.z = p.z + (dpz / dp) * 0.75; }
         st.amp += (Math.min(1, speed / 1.5) - st.amp) * Math.min(1, dt * 6);
-        st.ph += dt * (3.2 + speed * 1.6);
+        st.ph += dt * (3.2 + speed * (st.rush ? 2.6 : 1.6));
       } else {
         st.ph += dt * 1.2;
         if (st.talk > 0) st.talk -= dt;
+        else if (st.kind === 'worker' && st.h0 != null) {
+          // guards turn to watch you go past; everyone drifts back to their post's heading
+          const d = Math.hypot(p.x - st.x, p.z - st.z);
+          const want = st.role === 'guard' && d < 10 && play ? Math.atan2(p.x - st.x, p.z - st.z) : st.h0;
+          let dh = want - st.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); st.h += dh * Math.min(1, dt * 2);
+        }
       }
       if ((st.x - cam.x) ** 2 + (st.z - cam.z) ** 2 > DRAW2) continue;
       const slot = nVis++;
       if (slotOwner[slot] !== st.i) { slotOwner[slot] = st.i; applyLook(crowd, slot, st.look); }
       crowd.place(slot, st.x, 0, st.z, st.h);
-      crowd.pose(slot, st.ph, st.kind === 'walk' ? st.amp : st.kind === 'sit' ? 0 : 0.05, st.pose);
+      crowd.pose(slot, st.ph, st.kind === 'walk' ? st.amp : st.pose === 1 ? 0 : 0.05, st.pose);
     }
     crowd.mesh.count = nVis;
     crowd.commit();
 
-    // dogs: nap in the shade, sometimes trot around, wag at people
+    // dogs, puppies and cats: nap in the shade, sometimes trot around, wag at people
     for (let i = 0; i < D.length; i++) {
       const dg = D[i];
+      if (!visible(dg)) { dogs.hide(i); continue; }
       dg.t -= dt;
       const pd = Math.hypot(p.x - dg.x, p.z - dg.z);
       const wagT = pd < 4 && play ? 1 : 0;
@@ -756,18 +975,19 @@ export default async function life(ctx) {
       let spd = 0;
       if (dg.state === 'nap') {
         dg.lie = Math.min(1, dg.lie + dt * 1.5);
-        if (dg.t <= 0) { dg.state = R() < 0.75 ? 'trot' : 'stand'; dg.t = 4 + R() * 6; const a = R() * 6.28, r = 4 + R() * 18; [dg.tx, dg.tz] = world.collide(dg.hx + Math.cos(a) * r, dg.hz + Math.sin(a) * r, 0.5); }
+        if (dg.t <= 0) { dg.state = R() < 0.75 ? 'trot' : 'stand'; dg.t = 4 + R() * 6; const a = R() * 6.28, r = Math.min(4, dg.roam * 0.3) + R() * dg.roam; [dg.tx, dg.tz] = world.collide(dg.hx + Math.cos(a) * r, dg.hz + Math.sin(a) * r, 0.5); }
       } else if (dg.state === 'trot') {
         dg.lie = Math.max(0, dg.lie - dt * 2);
         const dx = dg.tx - dg.x, dz = dg.tz - dg.z, d = Math.hypot(dx, dz);
         if (d < 0.4 || dg.t <= 0) {
-          if (Math.hypot(dg.hx - dg.x, dg.hz - dg.z) > 3 && R() < 0.6) { dg.tx = dg.hx; dg.tz = dg.hz; dg.t = 15; }
+          if (dg.kind === 'pup') { dg.t = 2 + R() * 4; const a = R() * 6.28; [dg.tx, dg.tz] = world.collide(dg.hx + Math.cos(a) * R() * dg.roam, dg.hz + Math.sin(a) * R() * dg.roam, 0.3); if (R() < 0.25) { dg.state = 'nap'; dg.t = 8 + R() * 15; } }
+          else if (Math.hypot(dg.hx - dg.x, dg.hz - dg.z) > 3 && R() < 0.6) { dg.tx = dg.hx; dg.tz = dg.hz; dg.t = 15; }
           else { dg.state = 'nap'; dg.t = 20 + R() * 50; }
         } else if (dg.lie < 0.05) {
-          spd = 1.7;
+          spd = dg.kind === 'dog' ? 1.7 : 1.1;
           const th = Math.atan2(dx, dz); let dh = th - dg.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
           dg.h += dh * Math.min(1, dt * 4);
-          const [cx, cz] = world.collide(dg.x + Math.sin(dg.h) * spd * dt, dg.z + Math.cos(dg.h) * spd * dt, 0.35);
+          const [cx, cz] = world.collide(dg.x + Math.sin(dg.h) * spd * dt, dg.z + Math.cos(dg.h) * spd * dt, 0.35 * dg.s);
           dg.x = cx; dg.z = cz;
         }
       } else { // stand / greet
@@ -776,13 +996,58 @@ export default async function life(ctx) {
         if (dg.t <= 0) { dg.state = 'nap'; dg.t = 20 + R() * 40; }
       }
       dg.amp += ((spd > 0 ? 1 : 0) - dg.amp) * Math.min(1, dt * 5);
-      dg.ph += dt * (spd > 0 ? 9 : 1.5 + dg.wag * 4);
+      dg.ph += dt * (spd > 0 ? (dg.kind === 'dog' ? 9 : 12) : 1.5 + dg.wag * 4);
       dogs.place(i, dg.x, 0, dg.z, dg.h, dg.s);
       dogs.pose(i, dg.ph, dg.amp, dg.lie, Math.max(dg.wag, dg.state === 'greet' ? 1 : 0));
     }
     dogs.commit();
 
-    // birds
+    // monkeys
+    for (let i = 0; i < MK.length; i++) {
+      const m = MK[i];
+      m.t -= dt;
+      if (m.look > 0) m.look -= dt;
+      let spd = 0, want = 1;
+      const pd = Math.hypot(p.x - m.x, p.z - m.z);
+      if (m.mode === 'tap') {
+        // drink, look round, drink again; scoot off if you crowd it, then come back
+        if (pd < 1.6 && play && !m.flee) { m.flee = 4; const a = Math.atan2(m.x - p.x, m.z - p.z); [m.tx, m.tz] = world.collide(m.hx + Math.sin(a) * 4, m.hz + Math.cos(a) * 4, 0.3); }
+        if (m.flee > 0) {
+          m.flee -= dt;
+          const tx = m.flee > 1.8 ? m.tx : m.hx, tz = m.flee > 1.8 ? m.tz : m.hz;
+          const dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz);
+          if (d > 0.15) { spd = 2.2; want = 0; m.h = Math.atan2(dx, dz); m.x += (dx / d) * Math.min(d, spd * dt); m.z += (dz / d) * Math.min(d, spd * dt); }
+          if (m.flee <= 0) { m.flee = 0; m.h = m.h0 ?? m.h; }
+        } else {
+          m.h0 ??= m.h;
+          if (m.t < 0) { m.t = 3 + R() * 6; m.sip = !m.sip; }
+          m.drink += ((m.sip && !(m.look > 0) && pd > 4 ? 1 : 0) - m.drink) * Math.min(1, dt * 3);
+          const th = pd < 6 && play ? Math.atan2(p.x - m.x, p.z - m.z) : m.h0;
+          let dh = th - m.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); m.h += dh * Math.min(1, dt * (pd < 6 ? 2 : 0.8));
+        }
+      } else if (m.mode === 'ledge') {
+        // sit on the parapet; now and then walk a few steps along it
+        if (m.t < 0) { if (m.walk) { m.walk = 0; m.t = 8 + R() * 20; } else { m.walk = 1; m.t = 2 + R() * 2; m.dir = m.u > 0 ? -1 : 1; } }
+        if (m.walk) { m.u = Math.max(-m.span, Math.min(m.span, m.u + m.dir * 0.8 * dt)); spd = 0.8; want = 0; m.x = m.ox + m.ex * m.u; m.z = m.oz + m.ez * m.u; m.hw = Math.atan2(m.ex * m.dir, m.ez * m.dir); }
+      } else {
+        // the MH raiders: amble about, run from you, sit and stare
+        if (pd < 3 && play) { const a = Math.atan2(m.x - p.x, m.z - p.z); [m.tx, m.tz] = world.collide(m.x + Math.sin(a) * 6, m.z + Math.cos(a) * 6, 0.3); m.t = 3; m.go = 1; }
+        if (m.t < 0) { m.go = !m.go; m.t = m.go ? 3 + R() * 4 : 4 + R() * 10; if (m.go) { const a = R() * 6.28, r = R() * 10; [m.tx, m.tz] = world.collide(m.hx + Math.cos(a) * r, m.hz + Math.sin(a) * r, 0.3); } }
+        if (m.go) {
+          const dx = m.tx - m.x, dz = m.tz - m.z, d = Math.hypot(dx, dz);
+          if (d > 0.2) { spd = pd < 5 ? 2.6 : 1.1; want = 0; const th = Math.atan2(dx, dz); let dh = th - m.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); m.h += dh * Math.min(1, dt * 5); const [cx, cz] = world.collide(m.x + Math.sin(m.h) * spd * dt, m.z + Math.cos(m.h) * spd * dt, 0.25); m.x = cx; m.z = cz; }
+          else m.go = 0;
+        }
+      }
+      m.sit += (want - m.sit) * Math.min(1, dt * 6);
+      m.amp += ((spd > 0 ? 1 : 0) - m.amp) * Math.min(1, dt * 6);
+      m.ph += dt * (spd > 0 ? 6 + spd * 3 : 1.6);
+      monkeys.place(i, m.x, m.y, m.z, m.mode === 'ledge' && m.walk ? m.hw : m.h, 1);
+      monkeys.pose(i, m.ph, m.amp, m.sit, m.drink || 0);
+    }
+    if (MK.length) monkeys.commit();
+
+    // crows
     for (let i = 0; i < CB.length; i++) {
       const c = CB[i];
       if (c.mode === 'fly') {
@@ -802,27 +1067,14 @@ export default async function life(ctx) {
       }
     }
     crows.commit();
-    for (let i = 0; i < EB.length; i++) {
-      const e = EB[i];
-      if (e.mode === 'fly') {
-        e.a += e.w * dt; e.ph += dt * 5;
-        egrets.place(i, e.cx + Math.cos(e.a) * e.rad, e.alt, e.cz + Math.sin(e.a) * e.rad * 0.6, Math.atan2(-Math.sin(e.a), Math.cos(e.a) * 0.6));
-        egrets.pose(i, e.ph, 0, 1);
-      } else {
-        e.ph += dt * 1.1;
-        egrets.place(i, e.x, -0.05, e.z, e.h);
-        egrets.pose(i, e.ph, e.amp, 0);
-      }
-    }
-    egrets.commit();
 
     // interaction target + tags
     camera.updateMatrixWorld();
     updateTags(play);
   }
 
-  for (const m of [crowd.mesh, dogs.mesh, crows.mesh, egrets.mesh]) m.userData.layer = 'life';
-  const api = { update, students: S, crowd, dogs: D };
+  for (const m of [crowd.mesh, dogs.mesh, crows.mesh, monkeys.mesh]) m.userData.layer = 'life';
+  const api = { update, students: S, crowd, dogs: D, monkeys: MK, workers, get hours() { return HNOW; } };
   window.__vitLife = api; // debugging / screenshots
   return api;
 }

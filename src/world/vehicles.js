@@ -1,6 +1,7 @@
-// Traffic: VIT's electric battery cars shuttling between the Main Gate, TT, SJT, PRP and the men's hostels (hop on with E),
-// VIT buses at the Katpadi Road bus stop, and Katpadi-Road traffic — cars, yellow-black autos and two-wheelers — all on
-// Tamil Nadu "TN 23" (Vellore RTO) number plates.
+// Traffic: VIT campus shuttles (white-and-blue minibuses, fixed fare ₹20 by UPI QR or cash, usually packed) running
+// between the men's hostels and the academic blocks on the stops from the official campus map (hop on with E and ride
+// the footboard), VIT buses at the Katpadi Road bus stand, the auto stand outside the Main Gate, and Katpadi-Road
+// traffic — cars, yellow-black autos and two-wheelers — all on Tamil Nadu "TN 23" (Vellore RTO) number plates.
 //
 // Every vehicle type is one GPU-rigged InstancedMesh (see life.js), so the whole layer is a handful of draw calls.
 import * as THREE from 'three';
@@ -365,7 +366,7 @@ export default async function vehicles(ctx) {
   const atlas = decalAtlas();
   const decalMat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 });
   const bcDecalGeo = mergeSimple([
-    decalQuad(6.2, 1.9, [0, 0, 512, 256], [0, 2.825, -0.1], Math.PI / 2, -Math.PI / 2),
+    decalQuad(4.2, 1.9, [0, 0, 512, 256], [0, 2.825, -0.1], Math.PI / 2, -Math.PI / 2),
     decalQuad(1.9, 0.27, [512, 0, 1024, 80], [0, 2.6, 3.585]),
     decalQuad(1.9, 0.27, [512, 0, 1024, 80], [0, 2.6, -3.585], Math.PI),
     decalQuad(6.4, 0.4, [0, 256, 1024, 320], [-1.105, 1.12, 0], -Math.PI / 2),
@@ -551,7 +552,7 @@ export default async function vehicles(ctx) {
         const x = best.c[0] + dx * (2 + k * 2.9) + nxx * off, z = best.c[1] + dz * (2 + k * 2.9) + nzz * off;
         standPose.push([x, z, Math.atan2(-nxx, -nzz) + 0.5]);
         world.addCircleCollider(x, z, 1.1);
-        if (k < AUTO_MEN) standMen.push({ x: x + nxx * 1.9 + dx * 1.3, z: z + nzz * 1.9 + dz * 1.3, h: Math.atan2(-nxx, -nzz) + (R() - 0.5) * 0.8, ph: R() * 6 });
+        if (k < AUTO_MEN) standMen.push({ x: x - nxx * 2.0 + dx * 1.45, z: z - nzz * 2.0 + dz * 1.45, h: Math.atan2(nxx, nzz) + (R() - 0.5) * 1.2, ph: R() * 6 });
       }
     }
   }
@@ -618,79 +619,93 @@ export default async function vehicles(ctx) {
   const busTagObjs = busPose.map(([x, z, h], i) => ({ x, z, h, text: plateList[busPlates[i]].text, yellow: true, T: { H: 3.1 } }));
   standPose.forEach(([x, z, h], i) => busTagObjs.push({ x, z, h, text: plateList[standPlates[i]].text, yellow: true, T: { H: 1.8 } }));
 
-  /* ---------- riding */
+  /* ---------- riding: you stand on the footboard by the door, holding the pole (the seats are taken) */
   let ride = null;
   const freeWorld = Object.create(world);
   freeWorld.collide = (x, z) => [x, z];
   const origUpdate = player.update.bind(player);
   const origTeleport = player.teleport.bind(player);
-  player.teleport = (...a) => { if (ride) { ride = null; ui.vitRiding = false; restoreLegs(); } return origTeleport(...a); };
-  const seatPos = (car, k, out) => {
-    const [sx, sz] = SEATS[k], c = Math.cos(car.h), s = Math.sin(car.h);
+  player.teleport = (...a) => { if (ride) { ride = null; ui.vitRiding = false; player.avatar.rotation.z = 0; } return origTeleport(...a); };
+  const seatPos = (car, sx, sz, out) => {
+    const c = Math.cos(car.h), s = Math.sin(car.h);
     out[0] = car.x + c * sx + s * sz; out[1] = car.z - s * sx + c * sz;
     return out;
   };
-  let legSave = null;
-  function seatAvatar() {
-    const av = player.avatar, u = av.userData, car = ride.car;
-    seatPos(car, ride.seat, tmp2);
+  function standAvatar() {
+    const av = player.avatar, car = ride.car;
+    seatPos(car, DOOR[0], DOOR[1], tmp2);
     player.pos.set(tmp2[0], 0, tmp2[1]);
-    av.position.set(tmp2[0], 0.66 - 0.92, tmp2[1]);
-    av.rotation.y = car.h + SEATS[ride.seat][2];
-    if (legSave?.av !== av) {
-      legSave = { av, parts: [u.ll, u.rl].map((hp) => hp.children.map((m) => [m, m.position.clone(), m.rotation.clone()])) };
-    }
-    for (const hp of [u.ll, u.rl]) {
-      hp.rotation.x = -1.5;
-      const [, shin, shoe] = hp.children;
-      if (shin) { shin.position.set(0, -0.43, -0.2); shin.rotation.set(Math.PI / 2, 0, 0); }
-      if (shoe) { shoe.position.set(0, -0.46, -0.43); shoe.rotation.set(Math.PI / 2, 0, 0); }
-    }
-    u.la.rotation.x = u.ra.rotation.x = -0.55; u.torso.rotation.x = 0; u.hips.position.y = 0.92;
-  }
-  function restoreLegs() {
-    if (!legSave) return;
-    for (const list of legSave.parts) for (const [m, p, r] of list) { m.position.copy(p); m.rotation.copy(r); }
-    legSave = null;
+    av.position.set(tmp2[0], 0.46, tmp2[1]);
+    av.rotation.y = car.h + 0.35 + Math.sin(frame * 0.05) * 0.04 * Math.min(1, car.v);
+    av.rotation.z = Math.sin(frame * 0.07) * 0.03 * Math.min(1, car.v);
   }
   player.update = (dt) => {
     if (!ride) return origUpdate(dt);
     if (player.mode === 'cycle') player.toggleCycle();
-    seatPos(ride.car, ride.seat, tmp2);
+    seatPos(ride.car, DOOR[0], DOOR[1], tmp2);
     player.pos.set(tmp2[0], 0, tmp2[1]);
     const w = player.world, fr = player.frozen;
     player.world = freeWorld; player.frozen = true;
     origUpdate(dt);
     player.world = w; player.frozen = fr;
-    player.heading = ride.car.h + SEATS[ride.seat][2];
-    seatAvatar();
+    // the camera turns with the shuttle
+    let dh = ride.car.h - ride.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+    player.yaw += dh; ride.h = ride.car.h;
+    player.heading = ride.car.h;
+    standAvatar();
   };
+  const stopName = (car) => (car.rt.stops[car.next] || car.rt.stops[0])?.name || '';
+  const ANNA = ['Shuttle anna nods and waves you onto the footboard.', '“Ulla po, ulla po!” There is no ulla. You take the footboard.', 'Shuttle anna writes nothing down and remembers everything.', '“Change illa? UPI pannu.” The QR sticker is by the door.'];
+  let rides = 0;
   function hopOn(car) {
-    let seat = [3, 2, 4, 6, 5, 7, 1].find((k) => !(car.occ & (1 << k)));
-    if (seat == null) { seat = 3; car.occ &= ~(1 << 3); }
-    ride = { car, seat };
+    ride = { car, h: car.h };
     ui.vitRiding = true;
-    player.yaw = car.h; player.pitch = Math.max(player.pitch, 0.3);
-    const st = car.rt.stops[car.next] || car.rt.stops[0];
-    ui.toast('Battery car', `${car.rt.def.name} · next stop ${st.name}. Press E to hop off.`);
+    // look from behind the kerb side, so you can see yourself hanging off the footboard
+    player.yaw = car.h - 0.75; player.pitch = 0.22; player.targetDist = Math.min(player.targetDist, 6.5);
+    rides++;
+    const gp = ui.gameplay;
+    const paid = gp?.spend ? gp.spend(SHUTTLE_FARE, 'shuttle') : true;
+    if (paid) ui.toast(`Paid ₹${SHUTTLE_FARE} · shuttle anna nods`, `${car.rt.def.name} · next stop ${stopName(car)}. ${ANNA[rides % ANNA.length]} E to hop off.`);
+    else { gp?.bump?.('shuttle'); ui.toast('Short of ₹20', `Shuttle anna takes a Parle-G instead and lets it go. Next stop ${stopName(car)}. E to hop off.`); }
   }
   function hopOff() {
     const car = ride.car;
-    const lx = Math.cos(car.h), lz = -Math.sin(car.h); // left of travel
-    const [x, z] = world.collide(car.x + lx * 1.7, car.z + lz * 1.7, 0.4);
+    seatPos(car, DOOR[0] + 1.1, DOOR[1], tmp2);
+    const [x, z] = world.collide(tmp2[0], tmp2[1], 0.4);
     ride = null; ui.vitRiding = false;
-    restoreLegs();
+    player.avatar.rotation.z = 0;
     player.pos.set(x, 0, z);
     ui.toast('Hopped off', world.whereAmI(x, z));
+  }
+  // waiting at a stop: a live ETA from the shuttles actually running on the routes that serve it
+  const STOP_V = 3.6;
+  let atStop = null, atStopEta = 0;
+  function stopEta(name) {
+    let best = Infinity;
+    for (const car of cars) {
+      const T = car.rt.path.L;
+      for (const st of car.rt.stops) if (st.name === name) {
+        const ds = (((st.s - car.s) % T) + T) % T;
+        let n = 0;
+        for (const q of car.rt.stops) if ((((q.s - car.s) % T) + T) % T < ds) n++;
+        best = Math.min(best, ds / STOP_V + n * 10 + Math.max(0, car.dwell));
+      }
+    }
+    return best;
   }
   let hopTarget = null;
   const prevPrompt = ui.promptOverride, prevInteract = ui.interactOverride;
   ui.promptOverride = () => {
     if (ui.state === 'play') {
-      if (ride) { const st = ride.car.rt.stops[ride.car.next]; return `<kbd>E</kbd>Hop off · next stop: ${st ? st.name : '—'}`; }
-      if (hopTarget) { const st = hopTarget.rt.stops[hopTarget.next]; return `<kbd>E</kbd>Hop on the battery car → ${st ? st.name : ''}`; }
+      if (ride) return `<kbd>E</kbd>Hop off · next stop: ${stopName(ride.car) || '—'}`;
+      if (hopTarget) return `<kbd>E</kbd>Hop on the VIT shuttle · ₹${SHUTTLE_FARE} → ${stopName(hopTarget)}`;
     }
-    return prevPrompt?.() ?? null;
+    const prev = prevPrompt?.() ?? null;
+    if (prev == null && atStop && ui.state === 'play') {
+      const m = Math.round(atStopEta / 60);
+      return `🚌 Shuttle stop · ${atStop.name}<span style="opacity:.7"> · next shuttle ${m < 1 ? 'arriving' : '~' + m + ' min'} · ₹${SHUTTLE_FARE}</span>`;
+    }
+    return prev;
   };
   ui.interactOverride = () => {
     if (ui.state === 'play') {
@@ -703,13 +718,23 @@ export default async function vehicles(ctx) {
   ui.minimapExtra = (x, p, s) => {
     prevMini?.(x, p, s);
     x.save();
-    x.fillStyle = '#18a058'; x.strokeStyle = '#fff'; x.lineWidth = 1.5;
-    for (const c of cars) { const a = (c.x - p.x) * s, b = (c.z - p.z) * s; if (Math.abs(a) > 110 || Math.abs(b) > 110) continue; x.beginPath(); x.arc(a, b, 3.6, 0, 7); x.fill(); x.stroke(); }
+    x.fillStyle = '#1f4aa8'; x.strokeStyle = '#fff'; x.lineWidth = 1.5;
+    for (const c of cars) { const a = (c.x - p.x) * s, b = (c.z - p.z) * s; if (Math.abs(a) > 110 || Math.abs(b) > 110) continue; x.beginPath(); x.rect(a - 4, b - 3, 8, 6); x.fill(); x.stroke(); }
     x.restore();
   };
 
+  /* ---------- the auto mafia shouts quotes at you when you walk past the stand */
+  const sayCss = document.createElement('style');
+  sayCss.textContent = `.tag.say{border:0;background:#fffdf5;color:#1d1d1f;font-weight:800;font-size:12.5px;padding:5px 10px;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.28);white-space:nowrap;pointer-events:none;transition:opacity .25s}
+.tag.say::after{content:'';position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-top-color:#fffdf5}`;
+  document.head.appendChild(sayCss);
+  const SHOUTS = ['Katpadi? 300!', 'Katpadi station, 300. Last price.', 'Bus stand? 150, vaanga!', 'CMC? 250 only, brother.', 'Meter? What meter?', 'Rapido-va? Not here, thambi.', 'Chennai bus-ku drop? Ready!', 'Okay okay, 280. Final.', 'Vaanga sir, vaanga!', 'Station? Ekdum fast!'];
+  const sayEl = document.createElement('div'); sayEl.className = 'tag say'; sayEl.style.display = 'none';
+  document.getElementById('tags')?.appendChild(sayEl);
+  let sayT = 1.5, sayWho = null, sayLeft = 0, standToast = false;
+
   /* ---------- per-frame */
-  const BC_VMAX = 4.6;
+  const BC_VMAX = 4.6, PAX_D2 = 230 * 230;
   const v3 = new THREE.Vector3();
   const nightMats = [bcMats, busMats, carMats, autoMats, bikeMats], meshList = Object.values(meshes);
   const near = [], bySort = (a, b) => a[0] - b[0], byS = (a, b) => a.s - b.s;
@@ -742,8 +767,10 @@ export default async function vehicles(ctx) {
     const p = player.pos;
     const play = ui.state === 'play';
     if (lastFill < 0 || Math.abs(h - lastFill) > 2) { for (const c of cars) fillSeats(c, h); lastFill = h; }
+    const cam = camera.position;
+    nPaxVis = 0;
 
-    // battery cars
+    // shuttles
     for (let r = 0; r < routes.length; r++) {
       const rt = routes[r], list = routeCars[r].sort(byS);
       for (let k = 0; k < list.length; k++) {
@@ -756,39 +783,65 @@ export default async function vehicles(ctx) {
         } else if (st) {
           const ds = (((st.s - car.s) % T) + T) % T;
           if (ds < 0.3 || ds > T - 3) {
-            car.dwell = 7 + R() * 4; vT = 0;
-            if (ride?.car === car) ui.toast('Battery car', `${st.name}. Press E to hop off.`);
+            car.dwell = 8 + R() * 5; vT = 0;
+            if (ride?.car === car) ui.toast('VIT shuttle', `${st.name}. Press E to hop off.`);
             else if (R() < 0.6) fillSeats(car, h);
-          } else vT = Math.min(vT, Math.sqrt(2 * 1.1 * ds) + 0.15);
+          } else vT = Math.min(vT, Math.sqrt(2 * 1.0 * ds) + 0.15);
         }
         if (list.length > 1) {
           const ahead = list[(k + 1) % list.length];
           const gap = (((ahead.s - car.s) % T) + T) % T;
-          vT = Math.min(vT, Math.sqrt(2 * 2 * Math.max(0, gap - 7)));
+          vT = Math.min(vT, Math.sqrt(2 * 2 * Math.max(0, gap - 11)));
         }
-        const dp = stopForPlayer(car.x, car.z, car.h, car.v, 0.7, 1.85);
+        const dp = stopForPlayer(car.x, car.z, car.h, car.v, 1.1, 3.6);
         if (dp < Infinity) vT = Math.min(vT, Math.sqrt(2 * 3 * dp));
-        if (car.v < vT) car.v = Math.min(vT, car.v + 1.3 * dt); else car.v = Math.max(vT, car.v - 5 * dt);
+        if (car.v < vT) car.v = Math.min(vT, car.v + 1.1 * dt); else car.v = Math.max(vT, car.v - 5 * dt);
         if (car.v < 0.02 && vT === 0) car.v = 0;
         car.s = (car.s + car.v * dt) % T;
-        rt.path.at(car.s + 1.3, tmp); const ax = tmp[0], az = tmp[1];
-        rt.path.at(car.s - 1.3, tmp); const bx = tmp[0], bz = tmp[1];
+        rt.path.at(car.s + 2.4, tmp); const ax = tmp[0], az = tmp[1];
+        rt.path.at(car.s - 2.4, tmp); const bx = tmp[0], bz = tmp[1];
         car.x = (ax + bx) / 2; car.z = (az + bz) / 2; car.h = Math.atan2(ax - bx, az - bz);
         bc.place(car.i, car.x, 0, car.z, car.h);
-        if (play) pushPlayer(car.x, car.z, car.h, 1.85, 0.72);
-        // passengers
+        if (play) pushPlayer(car.x, car.z, car.h, 3.65, 1.12);
+        // passengers, only for shuttles near the camera
+        if ((car.x - cam.x) ** 2 + (car.z - cam.z) ** 2 > PAX_D2) continue;
         for (let sI = 0; sI < SEATS.length; sI++) {
-          const pi = car.i * SEATS.length + sI;
-          if (!(car.occ & (1 << sI)) || (ride?.car === car && ride.seat === sI)) { pax.hide(pi); continue; }
-          seatPos(car, sI, tmp2);
-          pax.place(pi, tmp2[0], SEAT_Y, tmp2[1], car.h + SEATS[sI][2]);
-          pax.pose(pi, frame * 0.02 + sI, 0, 2);
+          if (!(car.occ & (1 << sI))) continue;
+          const S = SEATS[sI];
+          seatPos(car, S[0], S[1], tmp2);
+          paxPut(car.i * SEATS.length + sI, tmp2[0], PAX_Y[S[3]], tmp2[1], car.h + S[2], frame * 0.02 + sI, S[3] === 0 ? 0.04 + car.v * 0.01 : 0, S[3]);
         }
       }
     }
-    bc.commit(); pax.commit();
+    bc.commit();
     bcDecal.instanceMatrix.array.set(bc.M); bcDecal.instanceMatrix.needsUpdate = true;
-    if (ride) seatAvatar();
+    if (ride) standAvatar();
+
+    // the auto stand: drivers loiter, turn to face you, and shout quotes when you're close
+    let standD = Infinity;
+    for (const mn of standMen) {
+      const d = Math.hypot(mn.x - p.x, mn.z - p.z);
+      standD = Math.min(standD, d);
+      mn.ph += dt * 1.2;
+      if ((mn.x - cam.x) ** 2 + (mn.z - cam.z) ** 2 < PAX_D2) paxPut(mn.id, mn.x, 0, mn.z, d < 12 && play ? Math.atan2(p.x - mn.x, p.z - mn.z) : mn.h, mn.ph, 0.05, 0);
+    }
+    pax.mesh.count = nPaxVis;
+    pax.commit();
+    sayT -= dt; sayLeft -= dt;
+    if (play && !ride && standD < 16 && sayT <= 0 && standMen.length) {
+      sayWho = standMen[Math.floor(R() * standMen.length)];
+      sayEl.textContent = SHOUTS[Math.floor(R() * SHOUTS.length)];
+      sayLeft = 2.6; sayT = 3.4 + R() * 3;
+      if (!standToast) { standToast = true; ui.toast('Auto stand · outside the Main Gate', 'Katpadi Junction is about 2 km. The quote is ₹300. It is always ₹300.'); }
+    }
+    if (sayWho && sayLeft > 0 && play) {
+      v3.set(sayWho.x, 2.2, sayWho.z).project(camera);
+      if (v3.z < 1 && Math.abs(v3.x) < 1.05 && Math.abs(v3.y) < 1.05) {
+        sayEl.style.display = ''; sayEl.style.opacity = sayLeft < 0.3 ? '0' : '1';
+        sayEl.style.left = ((v3.x + 1) * 0.5 * innerWidth).toFixed(1) + 'px';
+        sayEl.style.top = ((1 - v3.y) * 0.5 * innerHeight).toFixed(1) + 'px';
+      } else sayEl.style.display = 'none';
+    } else if (sayEl.style.display !== 'none') sayEl.style.display = 'none';
 
     // outside traffic: a treadmill window of ±380 m around the player along each lane
     let q = 0;
@@ -828,11 +881,24 @@ export default async function vehicles(ctx) {
     plates.instanceMatrix.needsUpdate = true;
     for (const m of meshList) m.commit();
 
-    // hop-on target
+    // hop-on target (a stopped shuttle within reach of its door) and the stop you're waiting at
     hopTarget = null;
     if (play && !ride) {
-      let bd = 4.2;
-      for (const c of cars) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd && c.v < 0.25) { bd = d; hopTarget = c; } }
+      let bd = 4.6;
+      for (const c of cars) {
+        if (c.v > 0.25) continue;
+        seatPos(c, DOOR[0] + 0.6, DOOR[1], tmp2);
+        const d = Math.min(Math.hypot(c.x - p.x, c.z - p.z) - 1.5, Math.hypot(tmp2[0] - p.x, tmp2[1] - p.z));
+        if (d < bd) { bd = d; hopTarget = c; }
+      }
+    }
+    if (frame % 15 === 0) {
+      atStop = null;
+      if (play && !ride && !hopTarget) {
+        let bd = 9;
+        for (const rt of routes) for (const st of rt.stops) { const d = Math.hypot(st.x - p.x, st.z - p.z); if (d < bd) { bd = d; atStop = st; } }
+        if (atStop) atStopEta = stopEta(atStop.name);
+      }
     }
 
     // plate tags for vehicles right next to you
@@ -858,7 +924,7 @@ export default async function vehicles(ctx) {
     }
   }
   for (const m of [bc.mesh, bcDecal, pax.mesh, bus.mesh, busDecal, plates, ...Object.values(meshes).map((x) => x.mesh)]) m.userData.layer = 'vehicles';
-  const api = { update, cars, routes, all, hopOn, hopOff, get riding() { return !!ride; } };
+  const api = { update, cars, routes, all, hopOn, hopOff, stand: { autos: standPose, men: standMen }, get riding() { return !!ride; } };
   window.__vitVehicles = api; // debugging / screenshots
   return api;
 }

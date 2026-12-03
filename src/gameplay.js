@@ -4,7 +4,7 @@
 import { pointInPoly, distToPolyline, rng, hashStr } from './world/geo.js';
 
 const KEY = 'vit.gp';
-const IN_TIME = 21.5; // hostel in-time, 9:30 pm
+const IN_TIME = 21; // hostel in-time: 9 PM for both MH and LH (“it’s not curfew, it’s CARE FOR U”)
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
@@ -64,7 +64,7 @@ const TH_BLOCKS = ['SJT', 'SJT', 'TT', 'TT', 'MB', 'SMV', 'GDN', 'PRP', 'PRP', '
 const LAB_BLOCKS = { CSE: ['SJT', 'SJT', 'TT', 'PRP'], ITE: ['SJT', 'TT'], SWE: ['SJT', 'PRP'], ECE: ['TT', 'SJT'], EEE: ['TT', 'SMV'], EIE: ['TT'], MEE: ['GDN'], CLE: ['GDN', 'SMV'], CHE: ['CDMM', 'SMV'], BIT: ['CDMM', 'SMV'], MAT: ['SJT', 'TT'], PHY: ['SMV', 'TT'], CHY: ['SMV'] };
 
 // ---------------------------------------------------------------- food
-// [id, name, price, veg, emoji, note]
+// [id, name, price, veg, emoji, note, fixed?] — fixed prices are the ones students actually quote; the rest wobble a bit by outlet
 const DISHES = [
   ['dosa', 'Masala dosa', 60, 1, '🫓', 'crisp, with sambar & two chutneys'], ['ghee', 'Ghee roast dosa', 80, 1, '🫓', 'as long as your forearm'],
   ['idli', 'Idli vada', 40, 1, '⚪', 'two idlis, one medu vada'], ['pongal', 'Ven pongal', 45, 1, '🍚', 'ghee and black pepper'],
@@ -86,35 +86,129 @@ const DISHES = [
   ['melon', 'Watermelon juice', 40, 1, '🍉', 'Vellore summers demand it'], ['mosambi', 'Mosambi juice', 50, 1, '🍊', 'fresh pressed'],
   ['fruit', 'Fruit bowl', 60, 1, '🍓', 'cut fruits, chaat masala'], ['rose', 'Rose milk', 30, 1, '🌸', 'very pink, very sweet'],
   ['badam', 'Badam milk', 35, 1, '🥛', 'hot or chilled'], ['lassi', 'Mango lassi', 50, 1, '🥭', 'thick enough to need a spoon'],
+  // the ones students actually talk about
+  ['mpuff', 'M-block chicken puff', 22, 0, '🥐', 'the legendary one · usually sold out', 1], ['ppuff', 'Paneer puff', 25, 1, '🥐', 'M block’s veg answer'],
+  ['npuff', 'N-block chicken puff', 25, 0, '🥐', 'the M-vs-N debate starts here', 1], ['gdnmeals', 'Unlimited veg meals', 72, 1, '🍱', 'GDN canteen · gone by ~1:20 PM', 1],
+  ['tart', 'Chocolate tart', 20, 1, '🥧', 'Just Bake’s best deal', 1], ['donut', 'Donut', 35, 1, '🍩', 'Just Bake', 1],
+  ['jbpuff', 'Chicken puff (Just Bake)', 35, 0, '🥐', 'pricier than M block. You know it.', 1], ['cct', 'Chilli cheese toast', 35, 1, '🧀', 'Just Bake', 1],
+  ['dbc', 'Death by chocolate', 90, 1, '🍫', 'exactly what it says'], ['mousse', 'Vegan chocolate mousse', 60, 1, '🍮', 'Just Bake, surprisingly'],
+  ['ofwmeal', 'Pizza + wings + Pepsi meal', 345, 0, '🍕', 'real cheese, crispy wings — the OFW meal', 1], ['shwc', 'Shawarma · classic', 110, 0, '🌯', 'OFW'],
+  ['shwp', 'Shawarma · peri-peri', 120, 0, '🌯', 'OFW'], ['shwt', 'Shawarma · tandoori', 120, 0, '🌯', 'OFW'],
+  ['csfries', 'Cheese-sauce fries', 110, 1, '🍟', 'OFW, dangerously'], ['abb', 'American breakfast burger', 150, 0, '🍔', 'OFW'],
+  ['smaggi', 'Nescafé “special” maggi', 50, 1, '🍜', 'the SPECIAL one'], ['plassi', 'Amul protein lassi', 40, 1, '🥛', 'sells out fast'],
+  ['dpizza', 'Margherita pizza', 150, 1, '🍕', 'not round. Never round.'], ['garlic', 'Garlic breadsticks', 100, 1, '🥖', 'Domino’s, SJT'],
+  ['fcburger', 'Fried-chicken burger', 140, 0, '🍔', 'Enzo · overpriced, still bought'], ['pepsiblack', 'Pepsi Black', 40, 1, '🥤', 'the Enzo regular'],
+  ['boiledegg', 'Boiled eggs ×2', 20, 0, '🥚', 'the gym-bro tax'], ['namma', 'Namma chai', 20, 1, '🍵', 'by Gate 11A'],
+  ['aavintea', 'Aavin tea', 12, 1, '🍵', 'milk from the state dairy'], ['aavinmilk', 'Aavin flavoured milk', 30, 1, '🥛', 'rose or badam, chilled'],
+  ['cnoodles', 'Chicken noodles', 100, 0, '🍜', 'Food Park, open late'], ['chillip', 'Chilli parotta', 70, 1, '🌶', 'night-canteen classic'],
+  ['qshaw', 'Q-block shawarma', 100, 0, '🌯', '“Hate everyone who hates Q block shawarma”'], ['cane', 'Sugarcane juice', 30, 1, '🥤', 'the stall by Amul, SMV'],
+  ['slassi', 'Sweet lassi', 40, 1, '🥛', 'a whole meal, honestly'],
+  // just outside the gates
+  ['eroll', 'Double-egg chicken roll', 120, 0, '🌯', 'Limra’s famous one, heavy on the oil'], ['club', 'Club burger', 150, 0, '🍔', 'Limra, enormous'],
+  ['cpasta', 'Chicken pasta', 160, 0, '🍝', 'Limra'], ['naanp', 'Garlic naan + cream paneer', 220, 1, '🫓', 'Tara Maa’s order, every time'],
+  ['mroll', 'Chicken roll', 90, 0, '🌯', 'from the lane, wrapped in paper'], ['pgravy', 'Parotta + chicken gravy', 110, 0, '🥙', 'Aunty’s mess, home-style'],
 ];
-const DISH = Object.fromEntries(DISHES.map((d) => [d[0], { id: d[0], name: d[1], price: d[2], veg: !!d[3], emoji: d[4], note: d[5] }]));
+const DISH = Object.fromEntries(DISHES.map((d) => [d[0], { id: d[0], name: d[1], price: d[2], veg: !!d[3], emoji: d[4], note: d[5], fixed: !!d[6] }]));
+// [name test, menu, outlet note] — first match wins, so the specific counters come before the generic ones
 const MENUS = [
-  [/amul/i, ['icecream', 'lassi', 'rose', 'badam', 'coldcoffee', 'brownie', 'sandwich']],
-  [/nescafe/i, ['cappu', 'coldcoffee', 'filter', 'chai', 'maggi', 'cmaggi', 'sandwich', 'samosa', 'omelette']],
+  [/m[- ]?block.*puff|puff counter/i, ['mpuff', 'ppuff', 'vegpuff', 'eggpuff', 'chai'], 'Chicken puff ₹22. The crowd here is for exactly one thing.'],
+  [/n[- ]?block/i, ['npuff', 'vegpuff', 'eggpuff', 'burger', 'chai'], 'N-block puff, ₹25. “Better than M block” is fighting talk.'],
+  [/q[- ]?block|swarma|shawarma/i, ['qshaw', 'shawarma', 'fries', 'fls'], 'Cult status. Do not say anything bad about it here.'],
+  [/one food world|\bofw\b/i, ['ofwmeal', 'shwc', 'shwp', 'shwt', 'csfries', 'abb', 'coldcoffee'], 'Best food on campus, by consensus. No delivery — the queue is the price.'],
+  [/just bake/i, ['tart', 'donut', 'jbpuff', 'cct', 'dbc', 'mousse', 'coldcoffee'], 'Opposite Enzo. The ₹20 tart is the move.'],
+  [/domino/i, ['dpizza', 'garlic', 'coldcoffee'], 'Delivers to the hostels. Estimated wait: 1 hour. The pizza will not be round.'],
+  [/enzo|benzo|sanjay/i, ['fcburger', 'eggpuff', 'boiledegg', 'pepsiblack', 'plassi', 'maggi'], 'Absurd prices. You’ll buy the burger anyway.'],
+  [/nescaf/i, ['smaggi', 'coldcoffee', 'cappu', 'filter', 'maggi', 'cmaggi', 'sandwich'], 'UPI only — they won’t take your card.'],
+  [/amul/i, ['plassi', 'icecream', 'lassi', 'rose', 'badam', 'coldcoffee'], 'The protein lassi sells out fast.'],
+  [/sugarcane|cane juice/i, ['cane', 'fls', 'melon'], 'Pressed while you wait.'],
+  [/lassi/i, ['lassi', 'slassi', 'rose', 'badam'], 'Thick enough to need a spoon.'],
+  [/namma chai/i, ['namma', 'bun', 'samosa', 'filter'], 'Everyone’s lost-and-found landmark by Gate 11A.'],
+  [/aavin/i, ['aavintea', 'aavinmilk', 'badam', 'rose'], 'Tea, milk, and the shade of a tree.'],
+  [/food park/i, ['cnoodles', 'chillip', 'vfr', 'c65', 'omelette', 'kothu'], 'Open late. The night-canteen crowd lives here.'],
+  [/gdn canteen|^canteen$/i, ['gdnmeals', 'dosa', 'idli', 'filter', 'chai'], 'Unlimited veg meals, ₹72. Hygienic. Sold out by ~1:20 PM.'],
+  [/madras caf/i, ['dosa', 'ghee', 'idli', 'pongal', 'filter'], 'South-Indian, by Gate 5.'],
+  [/k[- ]?block/i, ['npuff', 'vegpuff', 'eggpuff', 'burger', 'maggi', 'chai'], 'K-block puffs are in the “best on campus” argument too.'],
+  [/hs foods/i, ['samosa', 'vegpuff', 'eggpuff', 'sandwich', 'fls', 'chai'], 'Snacks by SJT, between classes.'],
+  [/limra/i, ['eroll', 'club', 'cpasta', 'fries', 'fls'], 'Outside the 3rd gate. Huge rolls, heavy oil, zero regrets (until later).'],
+  [/tara ?maa/i, ['naanp', 'pbm', 'vfr', 'lassi'], 'North Indian, near the 3rd gate. Not on the delivery apps — you have to go.'],
+  [/mamu/i, ['mroll', 'omelette', 'chai', 'samosa'], 'The lane by the bus stand. Rolls, tea, and “mamu after 7 PM”.'],
+  [/aunty/i, ['pgravy', 'parotta', 'omelette', 'meals'], 'Parotta with chicken gravy, like someone’s home.'],
+  [/dosart/i, ['dosa', 'ghee', 'idli', 'pongal', 'filter'], 'Opposite Gate 3. Dosas, and more dosas.'],
+  [/green kitchen|akansha/i, ['meals', 'paneer', 'vfr', 'sandwich', 'fls', 'fruit'], 'Veg, opposite the Main Gate.'],
+  [/hang ?out/i, ['shawarma', 'burger', 'fries', 'momos', 'coldcoffee'], 'Outside-campus fast food. Choose wisely.'],
+  [/apple|fruit|juice/i, ['melon', 'mosambi', 'fruit', 'jigar', 'fls', 'rose', 'lassi']],
   [/bakery|bake/i, ['eggpuff', 'vegpuff', 'bun', 'samosa', 'brownie', 'pastry', 'sandwich', 'coldcoffee', 'chai']],
-  [/apple|fruit/i, ['melon', 'mosambi', 'fruit', 'jigar', 'fls', 'rose', 'lassi']],
+  [/sjt foodys/i, ['dosa', 'shawarma', 'paneer', 'vfr', 'gobi', 'maggi', 'fls', 'coldcoffee', 'melon'], 'By Gate 11A. Very crowded, very messy — food on the floor is part of the décor.'],
+  [/foodys/i, ['dosa', 'ghee', 'shawarma', 'paneer', 'c65', 'vfr', 'gobi', 'kothu', 'maggi', 'fls', 'coldcoffee', 'jigar', 'melon'], 'Birthdays, match screenings, and everyone you know after 6 PM.'],
+  [/bites|food mall|food court|chillout/i, ['samosa', 'eggpuff', 'maggi', 'momos', 'fries', 'burger', 'shawarma', 'omelette', 'fls', 'chai']],
   [/darling|caterer|sabari|canteen|mess/i, ['meals', 'parotta', 'kothu', 'c65', 'biryani', 'idli', 'pongal', 'dosa', 'filter', 'omelette']],
-  [/foodys/i, ['dosa', 'ghee', 'shawarma', 'paneer', 'c65', 'vfr', 'gobi', 'kothu', 'maggi', 'fls', 'coldcoffee', 'jigar', 'melon']],
-  [/bites|foodcry/i, ['samosa', 'eggpuff', 'maggi', 'momos', 'fries', 'burger', 'shawarma', 'omelette', 'fls', 'chai']],
 ];
-const FOOD_RE = /foodys|food court|bakery|amul|nescafe|chillout|darling|caterer|quick bites|apples|just bake|one food world|street bites|foodcry|food mall|food park|liv cafeteria|sabari|canteen/i;
+const FOOD_RE = /mamu|limra|tara ?maa|dosart|green kitchen|hang ?out|aunty|hs foods|block shop|food court|bakery|amul|nescaf|chillout|darling|caterer|quick bites|apples|just bake|one food world|street bites|foodcry|food mall|food park|liv cafeteria|sabari|canteen|domino|enzo|lassi|chai|aavin|puff|shawarma|swarma|madras caf|sugarcane|juice|bake/i;
 const ORDER_LINES = ['“Anna, one more!”', 'Token number called out over the din.', 'Served on a steel plate, still steaming.', 'The counter guy already knows your order.', 'Found a seat. Miracle.', 'Paid by UPI. The speaker said “received”.'];
+
+// ---------------------------------------------------------------- messes
+// Types are Veg / Non-veg / Special / Paid; caterers students name: Darling, PR, Zenith ("Foodcy"), SRRC, Proodle (Q-block
+// paid night mess), AAC, FFPL. Menus are representative of what students describe, not an official MessIT menu.
+const MESS_RE = /\bmess\b|caterers?\b|darling|zenith|foodcy|foodcry|srrc|proodle|\baac\b|ffpl/i;
+const MESS_NOT = /sabari|liv caf|aunty/i; // Aunty’s Mess is a restaurant outside the gate, not a hostel mess
+const SLOTS = [['Breakfast', 7, 9], ['Lunch', 12, 14], ['Snacks', 16.5, 17.5], ['Dinner', 19, 21]];
+const WEEK = {
+  Breakfast: ['Poori · potato masala · tea', 'Idli · vada · sambar · chutney', 'Ven pongal · vada · coffee', 'Masala dosa · sambar · chutney', 'Upma · kesari · bread-butter-jam', 'Uttapam (the 7:30 crowd is real)', 'Aloo paratha · curd (alternate Saturdays)'],
+  Lunch: ['Veg pulao · paneer butter masala · raita', 'Rice · sambar · rasam · poriyal · curd', 'Rice · rajma · rasam · curd', 'Rice · kara kuzhambu · poriyal · curd', 'Chapati · dal makhani · rice · curd', 'Veg biryani · raita · rice · rasam', 'Rice · sambar · curd rice · appalam'],
+  Snacks: ['Cake slice · tea', 'Samosa · tea', 'Bonda · coffee', 'Bread pakoda · tea', 'Sundal · tea', 'Pani puri', 'Vada pav · tea'],
+  Dinner: ['Chapati · dal fry · curd rice', 'Chapati · aloo gobi · rice · rasam', 'Parotta · veg kurma · rice', 'Fried rice · gobi manchurian', 'Chapati · malai kofta · Kashmiri pulao', 'Dosa night · sambar · chutney', 'Noodles · chilli paneer · rice'],
+};
+const NONVEG = { Breakfast: [, , 'Egg omelette', , 'Boiled egg'], Lunch: ['Chicken biryani — it’s Sunday', , , , , 'Fish fry'], Dinner: [, , , 'Chicken gravy', , , 'Egg curry'] };
+const SPECIAL = { Breakfast: 'Unlimited fruit juice · cornflakes', Lunch: 'Paneer or chicken — your pick', Snacks: 'Brownie (on a good day)', Dinner: 'Soup first' };
+const PAID_MENU = {
+  day: [['Butter pulka ×2', 30], ['Egg fried rice', 90], ['Chicken gravy', 110], ['Paneer butter masala', 110], ['Curd rice', 50], ['Chilli parotta', 70]],
+  night: [['Chilli parotta', 70], ['Chicken noodles', 100], ['Egg fried rice', 90], ['French fries', 70], ['Bread omelette', 45]],
+};
+function messInfo(p) {
+  const n = p.name;
+  const caterer = /darling/i.test(n) ? 'Darling' : /\bpr\b/i.test(n) ? 'PR' : /zenith|foodc?r?y|k\/l mess/i.test(n) ? 'Zenith · “Foodcy”' : /srrc/i.test(n) ? 'SRRC' : /proodle/i.test(n) ? 'Proodle' : /\baac\b/i.test(n) ? 'AAC' : /ffpl/i.test(n) ? 'FFPL' : 'Hostel mess';
+  const type = /spl|special/i.test(n) ? 'Special' : /paid|foodc|zenith|srrc|proodle|k\/l mess/i.test(n) ? 'Paid' : /non[- ]?veg|aac/i.test(n) || caterer === 'Darling' ? 'Non-veg' : 'Veg';
+  const night = caterer === 'Proodle';
+  const note = {
+    Darling: 'The best-known caterer on campus. The Darling akkas feed the puppies out back.',
+    PR: '“Underrated” — every PR regular, ever.',
+    'Zenith · “Foodcy”': 'Paid mess in MH K block. Pay per plate; check the pulka.',
+    SRRC: '“SRRC paid is goated” — r/Vit.',
+    Proodle: 'Q block’s paid night mess. “One of the goatest things ever.”',
+    AAC: 'F block’s mess.', FFPL: 'R block’s mess.', 'Hostel mess': 'Monthly mess change is open — seats shown online.',
+  }[caterer];
+  return { caterer, type, night, note };
+}
 
 // ---------------------------------------------------------------- achievements
 const ACH = [
-  ['nobel', '🧭', 'Nobel walk', 'Walk 10 differently named Nobel laureate roads.', (g) => [g.S.roads.filter((r) => g.nobel.has(r)).length, 10]],
-  ['lift', '🛗', 'Lift queue survivor', 'Reach SJT before 8 a.m.', (g) => [g.S.ach.lift ? 1 : 0, 1]],
-  ['foodys', '🍽', 'Foodys regular', 'Order 5 times at Foodys.', (g) => [g.S.foodys, 5]],
-  ['golden', '🌇', 'Lake at golden hour', 'Be at VIT Lake between 5:00 and 6:12 p.m.', (g) => [g.S.ach.golden ? 1 : 0, 1]],
-  ['corners', '📐', 'All 4 corners', 'Reach the northern, southern, eastern and western edges of campus.', (g) => [g.S.corners.length, 4]],
-  ['disc50', '🗺', 'Campus cartographer', 'Discover 50 places.', (g) => [g.discCount(), 50]],
+  ['ffcs', '🗓', 'Hi FFCS, Bye Life', 'Open your FFCS timetable. There is no going back.', (g) => [g.S.ach.ffcs ? 1 : 0, 1]],
+  ['lift', '🛗', 'SJT lift queue survivor', 'Reach SJT before the 8 a.m. slot.', (g) => [g.S.ach.lift ? 1 : 0, 1]],
   ['bencher', '🎒', 'Front bencher', 'Make it to 5 classes on time.', (g) => [g.S.onTime, 5]],
   ['proxy', '🕶', 'Proxy king', 'Get 3 proxies through without being caught.', (g) => [g.S.proxies, 3]],
+  ['puff', '🥐', 'Puff before it sells out', 'Get an M-block chicken puff (₹22) while there are any left.', (g) => [g.S.ach.puff ? 1 : 0, 1]],
+  ['ofw', '🍕', 'OFW queue survivor', 'Make it through the One Food World queue.', (g) => [g.S.ach.ofw ? 1 : 0, 1]],
+  ['foodys', '🍽', 'Foodys regular', 'Order 5 times at Foodys.', (g) => [g.S.foodys, 5]],
+  ['mess', '🍛', 'Mess hopper', 'Eat at 3 different messes.', (g) => [Object.keys(g.S.messes).length, 3]],
   ['passport', '🛂', 'Food passport', 'Taste 12 different dishes.', (g) => [Object.keys(g.S.dishes).length, 12]],
   ['outlets', '🧾', 'Canteen crawler', 'Eat at 8 different food outlets.', (g) => [Object.keys(g.S.outlets).length, 8]],
+  ['shuttle', '🚌', 'Shuttle anna’s regular', 'Ride the campus shuttle 5 times (₹20 a ride).', (g) => [g.S.counts.shuttle || 0, 5]],
+  ['xerox', '🖨', 'TT xerox before CAT', 'Survive the TT xerox queue.', (g) => [g.S.ach.xerox ? 1 : 0, 1]],
+  ['dhobi', '🧺', 'Chota Dhobi token', 'Drop a laundry bag at Chota Dhobi. 44 washes a year — spend them wisely.', (g) => [g.S.counts.wash ? 1 : 0, 1]],
+  ['intime', '⏱', 'Made in-time at 8:59 PM', 'Check in at your hostel in the last few minutes before the 9 PM in-time.', (g) => [g.S.ach.intime ? 1 : 0, 1]],
   ['streak', '🏠', 'Home before in-time', 'Check in at your hostel 3 days in a row.', (g) => [Math.max(g.S.hostel.best, g.S.hostel.streak), 3]],
-  ['owl', '🦉', 'Night owl', 'Be out on campus between midnight and 4 a.m.', (g) => [g.S.ach.owl ? 1 : 0, 1]],
+  ['nightlib', '📚', 'Night library pass', 'Be at the library after 9 PM.', (g) => [g.S.ach.nightlib ? 1 : 0, 1]],
+  ['owl', '📶', 'Wi-Fi’s off, you’re not', 'Be up between 12:30 and 3:30 a.m., when the hostel Wi-Fi is cut.', (g) => [g.S.ach.owl ? 1 : 0, 1]],
+  ['dogs', '🐕', 'Campus dog whisperer', 'Pet 5 campus animals (the dogs are hella chill).', (g) => [g.S.counts.pet || 0, 5]],
+  ['nobel', '🧭', 'Nobel walk', 'Walk 10 differently named Nobel laureate roads.', (g) => [g.S.roads.filter((r) => g.nobel.has(r)).length, 10]],
+  ['golden', '🌇', 'Sunset at the lake fence', 'Be at the VIT Lake viewpoint between 5:00 and 6:12 p.m.', (g) => [g.S.ach.golden ? 1 : 0, 1]],
+  ['corners', '📐', 'All 4 corners', 'Reach the northern, southern, eastern and western edges of campus.', (g) => [g.S.corners.length, 4]],
+  ['disc50', '🗺', 'Campus cartographer', 'Discover 50 places.', (g) => [g.discCount(), 50]],
 ];
+
+// the railway splits campus: men's hostels north, academic blocks + ladies' hostels south (approximate line, x → z)
+const RAIL = [[-900, 150], [-612, 112], [-202, 65], [299, 2], [850, -145], [1300, -270]];
+export const railZ = (x) => { for (let i = 1; i < RAIL.length; i++) if (x <= RAIL[i][0] || i === RAIL.length - 1) { const [a, b] = [RAIL[i - 1], RAIL[i]]; return a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]); } return 0; };
 
 const CSS = `
 #gp-chip { gap: 6px; }
@@ -291,7 +385,7 @@ export default async function gameplay(ctx) {
   const $ = (id) => document.getElementById(id);
 
   // ---------------------------------------------------------------- persistent state
-  const DEF = { att: {}, wallet: 2500, spent: 0, orders: 0, dishes: {}, outlets: {}, foodys: 0, ach: {}, roads: [], corners: [], hostel: { last: '', streak: 0, best: 0, total: 0 }, remind: true, onTime: 0, proxies: 0, caught: 0, late: 0, topups: 0 };
+  const DEF = { att: {}, wallet: 2500, spent: 0, orders: 0, dishes: {}, outlets: {}, foodys: 0, ach: {}, roads: [], corners: [], hostel: { last: '', streak: 0, best: 0, total: 0 }, remind: true, onTime: 0, proxies: 0, caught: 0, late: 0, topups: 0, counts: {}, messes: {}, washes: { y: 0, n: 0 } };
   let S;
   try { S = { ...DEF, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { S = { ...DEF }; }
   // a hand-edited / older save must not crash the HUD: coerce every field back to the expected shape
@@ -304,6 +398,7 @@ export default async function gameplay(ctx) {
     else if (typeof d === 'boolean') S[k] = typeof S[k] === 'boolean' ? S[k] : d;
   }
   S.hostel = { ...DEF.hostel, ...S.hostel };
+  S.washes = { ...DEF.washes, ...S.washes };
   let saveT = 0;
   const save = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private mode */ } }, 250); };
 
@@ -311,8 +406,11 @@ export default async function gameplay(ctx) {
   const places = ui.places;
   const byShort = {};
   for (const p of places) if (p.short && p.b && !byShort[p.short]) byShort[p.short] = p;
-  const isFood = (p) => p && (p.cat === 'food' || (!p.cat?.startsWith('hostel') && FOOD_RE.test(p.name)));
-  const foodPlaces = places.filter(isFood);
+  const isMess = (p) => p && MESS_RE.test(p.name) && !MESS_NOT.test(p.name);
+  const isFood = (p) => p && !isMess(p) && (p.cat === 'food' || (!p.cat?.startsWith('hostel') && FOOD_RE.test(p.name)));
+  const isLaundry = (p) => p && /dhobi|laundry|fabric care/i.test(p.name);
+  const isXerox = (p) => p && /xerox|copier|copy ?shop|little shop/i.test(p.name);
+  const foodPlaces = places.filter((p) => isFood(p) || isMess(p));
   const edgeDist = (p, x, z) => {
     if (p.b) { if (pointInPoly(x, z, p.b.pts)) return 0; let d = Infinity; const pts = p.b.pts; for (let i = 0; i < pts.length; i++) d = Math.min(d, distToPolyline(x, z, [pts[i], pts[(i + 1) % pts.length]])); return d; }
     if (p.area) { if (pointInPoly(x, z, p.area.pts)) return 0; return Math.max(0, distToPolyline(x, z, [...p.area.pts, p.area.pts[0]])); }
@@ -323,6 +421,11 @@ export default async function gameplay(ctx) {
   const hostelPlace = () => (me.hostel ? places.find((p) => p.id === me.hostel) : null);
   const lake = places.find((p) => p.name === 'VIT Lake');
   const sjt = byShort.SJT;
+  const library = byShort.Library || places.find((p) => /library/i.test(p.name));
+  const ttEn = byShort.TT?.b?.entrance;
+  const ttXerox = ttEn ? { x: ttEn.mx + ttEn.nx * 3, z: ttEn.mz + ttEn.nz * 3 } : null; // the TT xerox counter, by the main doors
+  const hostels = places.filter((p) => p.cat?.startsWith('hostel'));
+  const isLH = () => hostelPlace()?.cat === 'hostel-women';
   const nobel = new Set(data.roads.map((r) => r.name).filter((n) => n && !/subway|hostel|katpadi|tiruvalam/i.test(n)));
   const ring = data.boundary.flat();
   const ext = { n: Math.min(...ring.map((p) => p[1])), s: Math.max(...ring.map((p) => p[1])), w: Math.min(...ring.map((p) => p[0])), e: Math.max(...ring.map((p) => p[0])) };
@@ -476,6 +579,7 @@ export default async function gameplay(ctx) {
   function openTT(t) {
     if (t) tab = t;
     if (!TT) buildTimetable();
+    if (!S.ach.ffcs) unlock('ffcs');
     renderTT();
     ui.openPanel('gp-tt');
   }
@@ -586,15 +690,28 @@ export default async function gameplay(ctx) {
   }
 
   // ---------------------------------------------------------------- food
+  function menuOf(p) {
+    for (const m of MENUS) if (m[0].test(p.name)) return m;
+    return null;
+  }
   function menuFor(p) {
-    for (const [re, ids] of MENUS) if (re.test(p.name)) return ids;
+    const m = menuOf(p);
+    if (m) return m[1];
     const r = rng(hashStr(p.name));
     const mains = ['dosa', 'shawarma', 'paneer', 'vfr', 'gobi', 'c65', 'biryani', 'pbm', 'kothu', 'momos', 'burger', 'fries', 'maggi', 'sandwich', 'parotta'];
     const drinks = ['fls', 'coldcoffee', 'jigar', 'melon', 'chai', 'filter', 'rose', 'lassi'];
     const pick = (a, n) => a.slice().sort(() => r() - 0.5).slice(0, n);
     return [...pick(mains, 7), ...pick(drinks, 4)];
   }
-  const priceAt = (p, d) => { const r = rng(hashStr(p.name + d.id)); return Math.max(10, Math.round((d.price * (0.9 + r() * 0.25)) / 5) * 5); };
+  const priceAt = (p, d) => { if (d.fixed) return d.price; const r = rng(hashStr(p.name + d.id)); return Math.max(10, Math.round((d.price * (0.9 + r() * 0.25)) / 5) * 5); };
+  // things that run out: the M-block puff (it's the whole joke), GDN's ₹72 meals after ~1:20 PM, Amul's protein lassi
+  function soldOut(d) {
+    const h = ui.hours(), r = rng(hashStr(dayKey() + d.id + Math.floor(h * 3)))();
+    if (d.id === 'mpuff') return r < (h < 11 ? 0.2 : h < 16 ? 0.45 : h < 20 ? 0.7 : 0.85);
+    if (d.id === 'gdnmeals') return h < 11.5 || h >= 13 + 20 / 60;
+    if (d.id === 'plassi') return r < 0.4;
+    return false;
+  }
   let menuPlace = null, lastOrder = '';
   function openMenu(p) {
     menuPlace = p; lastOrder = '';
@@ -603,11 +720,12 @@ export default async function gameplay(ctx) {
   }
   function renderMenu() {
     const p = menuPlace; if (!p) return;
-    const ids = menuFor(p);
+    const ids = menuFor(p).filter((id) => DISH[id]);
     const visits = S.outlets[p.name] || 0;
+    const note = menuOf(p)?.[2];
     menu.innerHTML = `<button class="x" aria-label="Close">×</button><div class="eyebrow">ORDER · ${p.cat === 'food' ? 'FOOD' : 'CAMPUS FOOD'}</div><h2>${esc(p.name)}</h2>
-      <div class="gp-sub">${lastOrder || (visits ? `Visit #${visits + 1}. The counter knows your face.` : 'First time here — passport stamp waiting.')} <span class="gp-veg"></span> veg · <span class="gp-veg nv"></span> non-veg</div>
-      <ul>${ids.map((id) => { const d = DISH[id]; const pr = priceAt(p, d); const n = S.dishes[id] || 0; return `<li><span class="em">${d.emoji}</span><span><b><span class="gp-veg ${d.veg ? '' : 'nv'}"></span>${d.name}${n ? `<span class="cnt">×${n}</span>` : ''}</b><small>${d.note}</small></span><span class="pr">${inr(pr)}</span><button data-id="${id}" data-pr="${pr}" ${S.wallet < pr ? 'disabled' : ''}>Order</button></li>`; }).join('')}</ul>
+      <div class="gp-sub">${lastOrder || (note ? esc(note) + ' ' : '') + (visits ? `Visit #${visits + 1}.` : 'First time here — passport stamp waiting.')} <span class="gp-veg"></span> veg · <span class="gp-veg nv"></span> non-veg</div>
+      <ul>${ids.map((id) => { const d = DISH[id]; const pr = priceAt(p, d); const n = S.dishes[id] || 0; const out = soldOut(d); return `<li><span class="em">${d.emoji}</span><span><b><span class="gp-veg ${d.veg ? '' : 'nv'}"></span>${d.name}${n ? `<span class="cnt">×${n}</span>` : ''}</b><small>${out ? '<span class="gp-warn">Sold out.</span> ' : ''}${d.note}</small></span><span class="pr">${inr(pr)}</span><button data-id="${id}" data-pr="${pr}" ${S.wallet < pr || out ? 'disabled' : ''}>${out ? 'Sold out' : 'Order'}</button></li>`; }).join('')}</ul>
       <div class="gp-mfoot">Wallet <b>${inr(S.wallet)}</b> · spent ${inr(S.spent)}<span style="flex:1"></span>${S.wallet < 300 ? '<button class="gp-btn primary" data-topup>Ask home for ₹1,000</button>' : ''}<button class="gp-btn" data-about>About ${esc(p.short || p.name)}</button></div>`;
     menu.querySelector('.x').onclick = () => ui.closePanels();
     menu.querySelector('[data-about]').onclick = () => ui.openPlace(p);
@@ -615,18 +733,144 @@ export default async function gameplay(ctx) {
     menu.querySelectorAll('li button').forEach((b) => (b.onclick = () => order(p, DISH[b.dataset.id], +b.dataset.pr)));
   }
   function order(p, d, pr) {
+    if (soldOut(d)) { ui.toast('Sold out', `${d.name}. “Tomorrow come early, thambi.”`); renderMenu(); return; }
     if (S.wallet < pr) { ui.toast('Payment declined', '“Bro, GPay me na?”'); return; }
     const firstDish = !S.dishes[d.id], firstOutlet = !S.outlets[p.name];
     S.wallet -= pr; S.spent += pr; S.orders++;
     S.dishes[d.id] = (S.dishes[d.id] || 0) + 1;
     S.outlets[p.name] = (S.outlets[p.name] || 0) + 1;
     if (/foodys/i.test(p.name)) S.foodys++;
+    if (d.id === 'mpuff') unlock('puff');
     save();
     const token = 10 + (hashStr(p.name + S.orders) % 190);
-    ui.toast(firstDish ? 'Passport stamp · new dish' : firstOutlet ? 'Passport stamp · new outlet' : `Token #${token}`, `${d.emoji} ${d.name} · ${inr(pr)} — ${ORDER_LINES[S.orders % ORDER_LINES.length]}`);
-    lastOrder = `<b style="color:var(--ink)">Token #${token}</b> · ${d.name} coming up. ${firstDish ? 'New passport stamp!' : ORDER_LINES[S.orders % ORDER_LINES.length]}`;
+    let line = ORDER_LINES[S.orders % ORDER_LINES.length];
+    if (/domino/i.test(p.name)) line = 'Estimated wait: 1 hour. It will not be round.';
+    else if (/nescaf/i.test(p.name)) line = 'Card? “UPI only, sir.” The speaker says “received”.';
+    else if (d.id === 'mpuff') line = 'Last few in the tray. The people behind you groan.';
+    else if (d.id === 'gdnmeals') line = 'Unlimited means unlimited. Sambar refills keep coming.';
+    else if (/enzo/i.test(p.name)) line = 'The price makes you blink. You pay anyway.';
+    ui.toast(firstDish ? 'Passport stamp · new dish' : firstOutlet ? 'Passport stamp · new outlet' : `Token #${token}`, `${d.emoji} ${d.name} · ${inr(pr)} — ${line}`);
+    lastOrder = `<b style="color:var(--ink)">Token #${token}</b> · ${d.name} coming up. ${firstDish ? 'New passport stamp!' : line}`;
     renderMenu(); refreshChip(); checkAch();
   }
+
+  // ---------------------------------------------------------------- messes: today's menu by meal slot
+  let messPlace = null, messMsg = '';
+  const slotNow = (h) => SLOTS.findIndex(([, a, b]) => h >= a && h < b);
+  function openMess(p) { messPlace = p; messMsg = ''; renderMess(); ui.openPanel('gp-menu'); }
+  function renderMess() {
+    const p = messPlace; if (!p) return;
+    const info = messInfo(p), h = ui.hours(), dow = istDate().getDay(), now = slotNow(h);
+    const paid = info.type === 'Paid';
+    let body = '';
+    if (paid) {
+      const list = info.night ? PAID_MENU.night : PAID_MENU.day;
+      const open = info.night ? h >= 19.5 || h < 0.5 : now >= 0;
+      body = `<ul>${list.map(([n, pr], i) => `<li><span class="em">🍽</span><span><b>${n}</b><small>${info.night ? 'night counter' : 'pay per plate'}</small></span><span class="pr">${inr(pr)}</span><button data-paid="${i}" ${!open || S.wallet < pr ? 'disabled' : ''}>${open ? 'Pay' : 'Closed'}</button></li>`).join('')}</ul>`;
+    } else {
+      body = `<ul>${SLOTS.map(([slot, a, b], i) => {
+        let items = WEEK[slot][dow];
+        const nv = NONVEG[slot]?.[dow];
+        if (nv && (info.type === 'Non-veg' || info.type === 'Special')) items += ` · <b>${nv}</b>`;
+        if (info.type === 'Special') items += ` · ${SPECIAL[slot]}`;
+        if (slot === 'Breakfast' && dow === 4 && info.type === 'Special') items += ' · <s>Chole bhature</s> (RIP 2024)';
+        const on = i === now;
+        return `<li style="${on ? 'background:#fff8e6;border-radius:10px' : ''}"><span class="em">${['🌅', '🍛', '☕', '🌙'][i]}</span><span><b>${slot}${on ? ' <span class="cnt">NOW</span>' : ''}</b><small>${hhmm(a)}–${hhmm(b)} · ${items}</small></span><span></span>${on ? '<button data-eat>Swipe card</button>' : '<span></span>'}</li>`;
+      }).join('')}</ul>`;
+    }
+    menu.innerHTML = `<button class="x" aria-label="Close">×</button><div class="eyebrow">MESS · ${esc(info.caterer.toUpperCase())} · ${info.type.toUpperCase()}</div><h2>${esc(p.name)}</h2>
+      <div class="gp-sub">${messMsg || `${DAYS_FULL[dow]}’s menu. ${esc(info.note)}`}</div>${body}
+      <div class="gp-mfoot">${paid ? `Wallet <b>${inr(S.wallet)}</b>` : `Messes this month: <b>${Object.keys(S.messes).length}</b>`} · menus on the MessIT app<span style="flex:1"></span><button class="gp-btn" data-about>About</button></div>`;
+    menu.querySelector('.x').onclick = () => ui.closePanels();
+    menu.querySelector('[data-about]').onclick = () => ui.openPlace(p);
+    menu.querySelector('[data-eat]')?.addEventListener('click', () => eatMess(p, info));
+    menu.querySelectorAll('[data-paid]').forEach((b) => (b.onclick = () => { const [n, pr] = (info.night ? PAID_MENU.night : PAID_MENU.day)[+b.dataset.paid]; if (spend(pr, 'mess')) { eatMess(p, info, n); } else ui.toast('Payment declined', '“UPI failed? Try again, pa.”'); }));
+  }
+  function eatMess(p, info, dish) {
+    S.messes[p.name] = (S.messes[p.name] || 0) + 1; save();
+    const lines = ['Steel plate, steel tumbler, sambar refills on demand.', 'A crow eyes your plate from the window. Eat fast.', 'Mess anna: “Rice more? Rasam more?” Yes and yes.', 'The face-scan beeps. You get the last vada.'];
+    messMsg = `<b style="color:var(--ink)">${dish ? esc(dish) + ' · paid.' : 'Card swiped.'}</b> ${lines[S.messes[p.name] % lines.length]}`;
+    ui.toast(dish ? `${info.caterer} · ${dish}` : `${info.caterer} · ${info.type} mess`, lines[S.messes[p.name] % lines.length]);
+    renderMess(); checkAch();
+  }
+
+  // ---------------------------------------------------------------- queues (TT xerox before CAT, One Food World)
+  const qEl = document.createElement('div');
+  qEl.id = 'gp-queue'; qEl.hidden = true;
+  document.body.appendChild(qEl);
+  const qCss = document.createElement('style');
+  qCss.textContent = `#gp-queue{position:fixed;left:50%;top:150px;transform:translateX(-50%);z-index:30;background:rgba(15,29,58,.92);color:#fff;border-radius:14px;padding:10px 16px 12px;min-width:280px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:13px;pointer-events:none}
+#gp-queue b{display:block;font-size:10px;letter-spacing:.16em;color:#f2c14e;margin-bottom:3px}#gp-queue .n{font-family:var(--mono);font-weight:700;float:right;color:#cfd6e6}
+#gp-queue i{display:block;height:4px;border-radius:3px;background:rgba(255,255,255,.18);margin-top:8px;overflow:hidden}#gp-queue i u{display:block;height:100%;background:#f2c14e;text-decoration:none}`;
+  document.head.appendChild(qCss);
+  let Q = null; // { label, sub, x, z, t, T, n, done }
+  function startQueue(label, sub, x, z, T, n, done) {
+    Q = { label, sub, x, z, t: T, T, n, done };
+    ui.toast(label, sub);
+    tickQueue();
+  }
+  function tickQueue() {
+    if (!Q) { if (!qEl.hidden) qEl.hidden = true; return; }
+    const d = Math.hypot(player.pos.x - Q.x, player.pos.z - Q.z);
+    if (d > 14) { Q = null; qEl.hidden = true; ui.toast('Left the queue', 'Someone cut in the moment you stepped out. Classic.'); return; }
+    Q.t -= 0.25;
+    const ahead = Math.max(0, Math.ceil((Q.n * Q.t) / Q.T));
+    qEl.hidden = false;
+    qEl.innerHTML = `<b>${esc(Q.label.toUpperCase())}</b><span class="n">${mmss(Q.t)}</span>${ahead ? `${ahead} ahead of you` : 'You’re next…'}<i><u style="width:${100 * (1 - Q.t / Q.T)}%"></u></i>`;
+    if (Q.t <= 0) { const q = Q; Q = null; qEl.hidden = true; q.done(); }
+  }
+  const printingOff = (h) => h >= 19.5 || h < 8;
+  function xerox(atTT, p) {
+    const h = ui.hours();
+    if (printingOff(h)) { ui.toast('Xerox · closed', 'No printing anywhere on campus after 7:30 PM. Should’ve come before dinner.'); return; }
+    if (Q) return;
+    const preCat = (h >= 7.5 && h < 9.2) || (h >= 12.8 && h < 14.2);
+    const x = atTT ? ttXerox.x : p.x, z = atTT ? ttXerox.z : p.z;
+    const T = atTT ? (preCat ? 28 : 14) : 6, n = atTT ? (preCat ? 23 : 9) : 2;
+    startQueue(atTT ? 'TT xerox queue' : `${p.name} queue`, atTT ? (preCat ? 'CAT tomorrow, apparently for everyone. Claustrophobic, and someone is cutting the queue.' : 'Shorter than before CATs. Still claustrophobic.') : 'A short wait.', x, z, T, n, () => {
+      if (!spend(60, 'xerox')) { ui.toast('Payment declined', '“Bro, ₹60 only. UPI?”'); return; }
+      ui.toast('Printed · ₹60', '40 pages of a senior’s CAT notes, slightly crooked. Spiral binding is extra.');
+      if (atTT) unlock('xerox');
+    });
+  }
+  function ofwQueue(p) {
+    if (Q) return;
+    const h = ui.hours(), peak = (h >= 12 && h < 14.5) || (h >= 18 && h < 22.5);
+    startQueue('One Food World queue', peak ? 'No delivery, so everyone is here in person. Hold your spot.' : 'Even off-peak there’s a line.', p.x, p.z, peak ? 16 : 7, peak ? 14 : 4, () => { unlock('ofw'); openMenu(p); });
+  }
+
+  // ---------------------------------------------------------------- Chota Dhobi: 44 washes a year
+  function laundry(p) {
+    if (!/dhobi|chota|chotta/i.test(p.name)) { ui.toast(p.name, 'Paid laundry — for when your 44 Chota Dhobi washes run out.'); return; }
+    const y = istDate().getFullYear();
+    if (S.washes.y !== y) S.washes = { y, n: 0 };
+    if (S.washes.n >= 44) { ui.toast('Chota Dhobi · 44 / 44', 'That’s all 44 washes this year. The paid laundry by the MH Office awaits.'); return; }
+    S.washes.n++; bump('wash');
+    const token = 100 + (hashStr(dayKey() + p.name) % 800);
+    const lines = ['Akka writes your token in the register. Folded, not ironed.', 'Bag tag: your colour. Collect in two days.', 'You will get back one sock that isn’t yours. Tradition.'];
+    ui.toast(`Chota Dhobi · token #${token}`, `Wash ${S.washes.n} of 44 this year. ${lines[S.washes.n % lines.length]}`);
+  }
+
+  // ---------------------------------------------------------------- rules of the campus day
+  const DAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const outingRule = () => { const dow = istDate().getDay(); return dow === 0 || dow === 6 ? '4 h today (weekend) — sign out at the LH gate' : '2 h today (weekday) — sign out at the LH gate'; };
+  let wifiToast = '', dressToast = '', side = null;
+  function sideRules(h) {
+    const p = player.pos, today = dayKey();
+    // hostel Wi-Fi is cut 12:30–3:30 a.m.
+    if (h >= 0.5 && h < 3.5 && wifiToast !== today && hostels.some((q) => edgeDist(q, p.x, p.z) < 25)) {
+      wifiToast = today;
+      ui.toast('Wi-Fi off · 12:30–3:30 AM', 'The block SSID says “connected, no internet”. “24/7 Wi-Fi”, said the brochure. Hotspot it is.');
+    }
+    // crossing to the academic side (south of the railway): shorts aren't allowed there, and the guard checks anyway
+    const s = p.z > railZ(p.x) ? 'aca' : 'mh';
+    if (side && s !== side && s === 'aca' && h >= 7.5 && h < 19.5 && dressToast !== today && Math.random() < 0.45) {
+      dressToast = today;
+      ui.toast('Security anna', '“Thambi, shorts not allowed on the academic side. Full pants only.” You’re in full pants. He checks anyway.');
+    }
+    side = s;
+  }
+
   function topUp() {
     S.wallet += 1000; S.topups++; save(); refreshChip();
     const lines = ['Amma: “Already? Eat properly, okay.”', 'Appa: “Is the money for books?” Sure.', '₹1,000 credited. Spend it on dosa, not regret.'];
@@ -644,8 +888,9 @@ export default async function gameplay(ctx) {
     save();
     const h = ui.hours();
     const late = h >= IN_TIME || h < 5;
-    const flav = late ? 'Late entry — your reg number goes in the warden’s register.' : h >= 19 ? 'In before in-time (9:30 pm). The warden nods.' : h < 12 ? 'Back already? Somebody’s bunking.' : 'Afternoon nap unlocked.';
-    ui.toast(`Checked in · 🔥 ${S.hostel.streak} day${S.hostel.streak > 1 ? 's' : ''}`, `${p.name}. ${flav}`);
+    const flav = late ? 'Late entry — your reg number goes in the warden’s register. “It’s not curfew, it’s CARE FOR U.”' : h >= 20.9 ? 'Face scan at 8:5x PM. The warden looks at the clock, then at you.' : h >= 19 ? 'In before the 9 PM in-time. The face-scan machine beeps approval.' : h < 12 ? 'Back already? Somebody’s bunking.' : 'Afternoon nap unlocked.';
+    ui.toast(`Checked in · 🔥 ${S.hostel.streak} day${S.hostel.streak > 1 ? 's' : ''}`, `${p.name}. ${flav}${isLH() && !late && h < 19 ? ` Outing: ${outingRule()}.` : ''}`);
+    if (h >= 20.9 && h < IN_TIME) unlock('intime');
     if (M?.kind === 'home') finish(late ? 'late-home' : 'home');
     refreshChip(); checkAch();
   }
@@ -692,10 +937,10 @@ export default async function gameplay(ctx) {
     ui.setWaypoint(hp);
     if (player.mode === 'walk' && d > 120 && player.toggleCycle) player.toggleCycle();
     const h = ui.hours();
-    const k = late ? 'PAST IN-TIME · LATE ENTRY' : h >= 19 ? 'HOSTEL IN-TIME · 9:30 PM' : 'RIDE HOME';
+    const k = late ? 'PAST IN-TIME · LATE ENTRY' : h >= 19 ? 'HOSTEL IN-TIME · 9:00 PM' : 'RIDE HOME';
     showCard(cardHTML(k, esc(hp.name), '', `<button data-a="tt">Timetable</button><button class="gp-ghost" data-a="later">Not now</button>`));
     bindCard();
-    ui.toast(late ? 'Hostel in-time!' : 'Ride home', late ? `It’s past 9:30 pm. Get to ${hp.name} before the warden does the rounds.` : `Follow the gold beam to ${hp.name}${player.mode === 'cycle' ? ' — you’re on your cycle.' : '.'}`);
+    ui.toast(late ? 'Hostel in-time!' : 'Ride home', late ? `It’s past 9 PM. Get to ${hp.name} before the warden does the rounds.` : `Follow the gold beam to ${hp.name}${player.mode === 'cycle' ? ' — you’re on your cycle.' : '.'}`);
     tickMission(0);
   }
 
@@ -796,19 +1041,42 @@ export default async function gameplay(ctx) {
   ui.on('discover', () => checkAch());
 
   // ---------------------------------------------------------------- hooks
-  // (not while riding a battery car: E must hop off, even when the car stops next to Foodys)
-  const myPrompt = () => {
+  // (not while riding a shuttle: E must hop off, even when it stops next to Foodys)
+  const nearTTXerox = () => ttXerox && Math.hypot(player.pos.x - ttXerox.x, player.pos.z - ttXerox.z) < 6;
+  // the counter you're standing at: ui's nearest place if it's one we act on, else any mess / laundry / xerox /
+  // food counter within a few metres (small kiosks sit right next to big hostel blocks that ui would pick first)
+  const doable = (p) => p && (isMess(p) || isLaundry(p) || isXerox(p) || isFood(p));
+  let actionable = [], actionableN = -1;
+  const counterHere = () => {
     const p = ui.interact;
-    if (!p || ui.state !== 'play' || ui.vitRiding) return null;
-    if (isFood(p)) return `<kbd>E</kbd>Order at ${esc(p.name)}<span class="gp-pr">${inr(S.wallet)}</span>`;
-    if (me.hostel && p.id === me.hostel && S.hostel.last !== dayKey()) return `<kbd>E</kbd>Check in · ${esc(p.name)}${S.hostel.streak ? `<span class="gp-pr">🔥 ${S.hostel.streak}</span>` : ''}`;
+    if (doable(p)) return p;
+    const all = ui.places || places;
+    if (all.length !== actionableN) { actionableN = all.length; actionable = all.filter(doable); } // other layers may add places after us
+    let best = null, bd = 1;
+    // point counters (OSM POIs) often sit inside a hostel block's footprint, so they get a wider reach than buildings
+    for (const q of actionable) { if (Math.abs(q.x - player.pos.x) > 60 || Math.abs(q.z - player.pos.z) > 60) continue; const d = edgeDist(q, player.pos.x, player.pos.z) / (q.b || q.area ? 7 : 17); if (d < bd) { bd = d; best = q; } }
+    return best || p;
+  };
+  const myPrompt = () => {
+    if (ui.state !== 'play' || ui.vitRiding || Q) return null;
+    const p = counterHere();
+    if (p && isMess(p)) { const info = messInfo(p); const i = slotNow(ui.hours()); return `<kbd>E</kbd>${esc(p.name)} · ${info.type} mess<span class="gp-pr">${info.type === 'Paid' ? 'pay per plate' : i >= 0 ? SLOTS[i][0] + ' now' : 'today’s menu'}</span>`; }
+    if (p && isLaundry(p)) return `<kbd>E</kbd>Drop laundry · ${esc(p.name)}${/dhobi|chota|chotta/i.test(p.name) ? `<span class="gp-pr">${44 - (S.washes.y === istDate().getFullYear() ? S.washes.n : 0)} / 44 washes left</span>` : ''}`;
+    if (nearTTXerox() && !(p && isFood(p))) return printingOff(ui.hours()) ? '<kbd>E</kbd>TT xerox · closed<span class="gp-pr">no printing after 7:30 PM</span>' : '<kbd>E</kbd>Join the TT xerox queue<span class="gp-pr">CAT notes · ₹60</span>';
+    if (p && isXerox(p)) return printingOff(ui.hours()) ? `<kbd>E</kbd>${esc(p.name)} · closed<span class="gp-pr">no printing after 7:30 PM</span>` : `<kbd>E</kbd>Xerox at ${esc(p.name)}<span class="gp-pr">₹60</span>`;
+    if (p && isFood(p)) return `<kbd>E</kbd>${/one food world|\bofw\b/i.test(p.name) ? 'Queue at' : 'Order at'} ${esc(p.name)}<span class="gp-pr">${inr(S.wallet)}</span>`;
+    if (p && me.hostel && p.id === me.hostel && S.hostel.last !== dayKey()) return `<kbd>E</kbd>Check in · ${esc(p.name)}${S.hostel.streak ? `<span class="gp-pr">🔥 ${S.hostel.streak}</span>` : ''}${isLH() ? `<span class="gp-pr">outing ${outingRule().split(' — ')[0]}</span>` : ''}`;
     return null;
   };
   const myInteract = () => {
-    const p = ui.interact;
-    if (!p || ui.vitRiding) return false;
-    if (isFood(p)) { openMenu(p); return true; }
-    if (me.hostel && p.id === me.hostel && S.hostel.last !== dayKey()) { checkIn(p); return true; }
+    if (ui.vitRiding || Q) return false;
+    const p = counterHere();
+    if (p && isMess(p)) { openMess(p); return true; }
+    if (p && isLaundry(p)) { laundry(p); return true; }
+    if (nearTTXerox() && !(p && isFood(p))) { xerox(true); return true; }
+    if (p && isXerox(p)) { xerox(false, p); return true; }
+    if (p && isFood(p)) { if (/one food world|\bofw\b/i.test(p.name)) ofwQueue(p); else openMenu(p); return true; }
+    if (p && me.hostel && p.id === me.hostel && S.hostel.last !== dayKey()) { checkIn(p); return true; }
     return false;
   };
   const prevPrompt = ui.promptOverride;
@@ -819,6 +1087,7 @@ export default async function gameplay(ctx) {
   const prevActions = ui.placeActions;
   ui.placeActions = (p) => {
     const out = [...(prevActions?.(p) || [])];
+    if (isMess(p)) out.push(['Today’s mess menu', () => openMess(p), true]);
     if (isFood(p)) out.push(['Order food', () => openMenu(p), true]);
     if (me.hostel && p.id === me.hostel) {
       const near = edgeDist(p, player.pos.x, player.pos.z) < 30;
@@ -858,7 +1127,17 @@ export default async function gameplay(ctx) {
   };
 
   // handle for other layers / debugging
-  ui.gameplay = { state: S, startClass: () => startClass(), startHome, abandon: (user = true) => { if (M) abandon(user); }, openTimetable: openTT, openMenu, finish, get mission() { return M; } };
+  // spend(amount, label) → true if paid (wallet, total spent and a per-label counter all update); bump(label) counts a thing
+  const spend = (amount, label = 'misc') => {
+    if (!(amount > 0)) return true;
+    if (S.wallet < amount) return false;
+    S.wallet -= amount; S.spent += amount;
+    S.counts[label] = (S.counts[label] || 0) + 1;
+    save(); refreshChip(); checkAch();
+    return true;
+  };
+  const bump = (label, n = 1) => { S.counts[label] = (S.counts[label] || 0) + n; save(); checkAch(); };
+  ui.gameplay = { state: S, spend, bump, unlock, counterHere: () => counterHere(), startClass: () => startClass(), startHome, abandon: (user = true) => { if (M) abandon(user); }, openTimetable: openTT, openMenu, openMess, finish, get mission() { return M; }, get queue() { return Q; }, inTime: IN_TIME };
 
   ui.on('timetable', () => { if (ui.panelOpen('gp-tt')) ui.closePanels(); else openTT(); });
   ui.on('start', () => {
@@ -896,7 +1175,8 @@ export default async function gameplay(ctx) {
     const p = player.pos;
     if (!S.ach.lift && sjt && h >= 4 && h < 8 && edgeDist(sjt, p.x, p.z) < 30) unlock('lift');
     if (!S.ach.golden && lake && h >= 17 && h <= 18.2 && edgeDist(lake, p.x, p.z) < 35) unlock('golden');
-    if (!S.ach.owl && h >= 0 && h < 4) unlock('owl');
+    if (!S.ach.owl && h >= 0.5 && h < 3.5) unlock('owl');
+    if (!S.ach.nightlib && library && (h >= 21 || h < 0.5) && edgeDist(library, p.x, p.z) < 25) unlock('nightlib');
     const C = [['N', p.z < ext.n + 130], ['S', p.z > ext.s - 130], ['E', p.x > ext.e - 130], ['W', p.x < ext.w + 130]];
     for (const [k, ok] of C) if (ok && !S.corners.includes(k)) {
       S.corners.push(k); save();
@@ -934,9 +1214,10 @@ export default async function gameplay(ctx) {
         if (ui.tour) wasTour = true;
         else if (wasTour) { wasTour = false; nextAt = Math.max(nextAt, clock + 60); }
         scheduler(f.hours);
-        // hostel in-time flavour as 9:30 pm approaches / passes
+        // hostel in-time flavour as 9 PM approaches
         const today = dayKey();
-        if (f.hours >= 21 && f.hours < IN_TIME && me.hostel && S.hostel.last !== today && inTimeWarned !== today + 'a') { inTimeWarned = today + 'a'; ui.toast('Hostel in-time', `9:30 pm in-time in ${Math.round((IN_TIME - f.hours) * 60)} min. Wardens don’t do “one minute sir”.`); }
+        if (f.hours >= 20.75 && f.hours < IN_TIME && me.hostel && S.hostel.last !== today && inTimeWarned !== today + 'a') { inTimeWarned = today + 'a'; ui.toast('Hostel in-time', `9 PM in-time in ${Math.round((IN_TIME - f.hours) * 60)} min. Wardens don’t do “one minute sir”. Everyone on the academic side is already running.`); }
+        tickQueue(); sideRules(f.hours);
       }
       if (achAcc >= 1) { achAcc = 0; placeAch(f.hours); refreshChip(); }
     },
