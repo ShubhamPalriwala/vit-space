@@ -5,7 +5,7 @@ const [,, out = '.context/shot', spotsArg] = process.argv;
 const URL = process.env.URL || 'http://localhost:5199/?shot&t=' + (process.env.T || '10');
 const W = +(process.env.W || 1440), H = +(process.env.H || 900);
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: W, height: H } });
+const page = await browser.newPage({ viewport: { width: W, height: H }, ...(process.env.MOBILE ? { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : {}) });
 const logs = [];
 page.on('console', (m) => { if (m.type() !== 'debug') logs.push(m.type() + ': ' + m.text()); });
 page.on('pageerror', (e) => logs.push('pageerror: ' + e.message));
