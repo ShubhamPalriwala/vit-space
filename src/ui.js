@@ -812,6 +812,7 @@ export class UI {
     x.drawImage(pc.canvas, (ext.x0 - p.x) * scale, (ext.z0 - p.z) * scale, (ext.x1 - ext.x0) * scale, (ext.z1 - ext.z0) * scale);
     x.fillStyle = 'rgba(244,239,228,.95)'; x.strokeStyle = 'rgba(60,50,30,.5)';
     for (const b of this.world.buildingGrid.query(p.x, p.z, 160)) {
+      if (b.rail) continue;
       x.beginPath(); b.pts.forEach((q, i) => { const a = (q[0] - p.x) * scale, c = (q[1] - p.z) * scale; i ? x.lineTo(a, c) : x.moveTo(a, c); }); x.closePath(); x.fill(); x.stroke();
     }
     if (this.waypoint) {

@@ -13,7 +13,7 @@ export class World {
     this.roadGrid = new Grid(40);
     for (const rd of [...data.roads, ...data.context.roads]) { const b = bbox(rd.pts); this.roadGrid.insertBox(rd, b.x0 - rd.w, b.z0 - rd.w, b.x1 + rd.w, b.z1 + rd.w); }
     const g = buildGround(data, scene, this.ext);
-    this.painted = g.painted; this.waterMats = g.waterMats;
+    this.painted = g.painted; this.waterMats = g.waterMats; this.groundTex = g.groundTex;
     const b = buildBuildings(data, scene, this.roadGrid);
     this.buildingGrid = b.colliders; this.facadeMats = b.facadeMats; this.named = b.named;
     this.waterGrid = new Grid(40);

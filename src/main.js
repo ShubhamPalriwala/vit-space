@@ -92,8 +92,8 @@ ui.timeOverride = params.get('t') ? +params.get('t') : null;
 ui.hours = () => ui.timeOverride ?? istNow();
 
 // optional extra layers, each in its own module so they can grow independently
-const LAYERS = import.meta.glob(['./world/landmarks.js', './world/props.js', './world/life.js', './world/vehicles.js', './gameplay.js', './audio.js', './world/details.js']);
-const LABELS = { landmarks: 'Switching on the TT fountain…', props: 'Painting kerbs black and yellow…', life: 'Waking up the hostels…', vehicles: 'Charging the battery cars…', gameplay: 'Publishing the FFCS timetable…', audio: 'Tuning the koels…', details: 'Sweeping the corridors…' };
+const LAYERS = import.meta.glob(['./world/landmarks.js', './world/props.js', './world/life.js', './world/vehicles.js', './gameplay.js', './audio.js', './world/details.js', './world/railway.js']);
+const LABELS = { landmarks: 'Switching on the TT fountain…', props: 'Painting kerbs black and yellow…', life: 'Waking up the hostels…', vehicles: 'Fuelling the campus shuttles…', gameplay: 'Publishing the FFCS timetable…', audio: 'Tuning the koels…', details: 'Sweeping the corridors…', railway: 'Clearing the Katpadi line…' };
 for (const [path, load] of Object.entries(LAYERS)) {
   const k = path.match(/(\w+)\.js$/)[1];
   await step(66 + extras.length * 7, LABELS[k]);
@@ -144,4 +144,4 @@ booted = true;
 // no sign-in screen: drop straight onto campus
 ui.start(false);
 frame();
-window.__vit = { world, player, ui, scene, camera, sky, renderer };
+window.__vit = Object.assign(window.__vit || {}, { world, player, ui, scene, camera, sky, renderer });

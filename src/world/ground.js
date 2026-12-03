@@ -311,7 +311,7 @@ export function buildGround(data, scene, ext) {
       }
     }
   }
-  return { painted, waterMats, roadMats };
+  return { painted, waterMats, roadMats, groundTex: gtex };
 }
 
 function kerbRibbon(pts, off, side) {

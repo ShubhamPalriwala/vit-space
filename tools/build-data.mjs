@@ -203,6 +203,17 @@ for (const e of around) {
   }
 }
 
+// ---- railway (Katpadi–Jolarpettai main line splits the campus; fetched separately into raw/railway.osm.json)
+out.railways = [];
+out.levelCrossings = [];
+if (fs.existsSync('raw/railway.osm.json')) {
+  for (const e of JSON.parse(fs.readFileSync('raw/railway.osm.json', 'utf8')).elements) {
+    const t = e.tags || {};
+    if (e.type === 'way' && t.railway === 'rail') out.railways.push({ id: 'w' + e.id, usage: t.usage || '', service: t.service || '', electrified: t.electrified || '', bridge: t.bridge ? 1 : 0, pts: e.geometry.map(P) });
+    else if (e.type === 'way' && t.railway === 'platform') out.railways.push({ id: 'w' + e.id, platform: 1, pts: e.geometry.map(P) });
+    else if (e.type === 'node' && t.railway === 'level_crossing') out.levelCrossings.push(P(e));
+  }
+}
 fs.writeFileSync('src/data/campus.json', JSON.stringify(out));
 const s = (k) => out[k].length;
 console.log(`buildings ${s('buildings')} roads ${s('roads')} areas ${s('areas')} trees ${s('trees')} rows ${s('treeRows')} walls ${s('walls')} pois ${s('pois')} ctx roads ${out.context.roads.length} ctx bldg ${out.context.buildings.length}`);
