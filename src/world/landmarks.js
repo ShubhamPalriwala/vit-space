@@ -102,6 +102,24 @@ class Kit {
   }
 }
 
+function quad(p) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([...p[0], ...p[1], ...p[2], ...p[0], ...p[2], ...p[3]], 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+// additive night glow geometry: per-vertex intensity from fn(x,y,z) evaluated before the transform M
+function glowGeo(g, color, fn, M) {
+  const n = g.index ? g.toNonIndexed() : g;
+  for (const k of Object.keys(n.attributes)) if (k !== 'position') n.deleteAttribute(k);
+  const p = n.attributes.position, c = new THREE.Color(color), arr = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) { const v = Math.max(0, fn(p.getX(i), p.getY(i), p.getZ(i))); arr[i * 3] = c.r * v; arr[i * 3 + 1] = c.g * v; arr[i * 3 + 2] = c.b * v; }
+  n.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  if (M) n.applyMatrix4(M);
+  return n;
+}
+
 // textured planes (need UVs, so they bypass the vertex-colour kit)
 function texPlanes(kit, w, h, placements) {
   const gs = placements.map(([x, y, z, ry]) => { const g = new THREE.PlaneGeometry(w, h); g.rotateY(ry); g.translate(x, y, z); g.applyMatrix4(kit.m); return g; });
@@ -146,7 +164,7 @@ class Jets {
   // one stream: start, velocity, land height, number of droplets
   stream(x, y, z, vx, vy, vz, yLand, n, size = 1) {
     const life = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0.01, y - yLand))) / G;
-    for (let i = 0; i < n; i++) this.d.push(x, y, z, vx, vy, vz, (i / n) * life + Math.random() * 0.02, life, size * (0.8 + Math.random() * 0.4));
+    for (let i = 0; i < n; i++) this.d.push(x, y, z, vx, vy, vz, n === 1 ? Math.random() * life : ((i + Math.random() * 0.3) / n) * life, life, size * (0.8 + Math.random() * 0.4));
   }
   mesh() {
     const n = this.d.length / 9;
@@ -228,7 +246,7 @@ function crownTex() {
   const R = rng(91);
   const lit = [];
   const map = canvasTex(256, 64, (x, W, H) => {
-    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#9cc7e6'); g.addColorStop(1, '#2f5f8c');
+    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#d6ebf6'); g.addColorStop(1, '#5d93bd');
     x.fillStyle = g; x.fillRect(0, 0, W, H);
     x.fillStyle = 'rgba(255,255,255,0.25)'; for (let i = 0; i < 8; i++) x.fillRect(i * 32 + 4, 4, 5, H - 8);
     x.fillStyle = '#eef2f4'; for (let i = 0; i <= 8; i++) x.fillRect(i * 32 - 2, 0, 4, H);
@@ -237,7 +255,7 @@ function crownTex() {
   });
   const em = canvasTex(256, 64, (x, W, H) => {
     x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
-    for (let i = 0; i < 8; i++) { x.fillStyle = lit[i] ? '#cfe6ff' : '#3a5a80'; x.fillRect(i * 32 + 2, 4, 28, H - 8); }
+    for (let i = 0; i < 8; i++) { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, lit[i] ? '#e8f4ff' : '#9cc4ea'); g.addColorStop(1, '#5d8fc4'); x.fillStyle = g; x.fillRect(i * 32 + 2, 4, 28, H - 8); }
   });
   map.wrapS = em.wrapS = THREE.RepeatWrapping;
   return { map, em };
@@ -248,9 +266,10 @@ export default async function landmarks(ctx) {
   const { scene, world, data, quality = 1 } = ctx;
   makeMats();
   const root = new THREE.Group(); root.name = 'landmarks'; scene.add(root);
+  const keepPolys = [];
   const keepOut = []; // [x,z,r] — trees inside these get removed so landmarks aren't speared by canopies
   const textMats = [];
-  const jets = new Jets();
+  const jetSets = [];
   const fountainWater = [];
   const beams = []; // night light cones
   const anim = {};
@@ -302,7 +321,7 @@ export default async function landmarks(ctx) {
     // crest above the beam carrying the VIT mark
     const crestW = 7.2, crestH = 3.2, cy0 = beamY1 + 0.4;
     k.box(crestW, crestH, 1.6, 0, cy0 + crestH / 2, 0, STONE);
-    { const g = new THREE.CylinderGeometry(crestW / 2, crestW / 2, 1.6, 24, 1, false, 0, Math.PI); g.rotateX(Math.PI / 2); g.rotateZ(Math.PI / 2); g.rotateZ(-Math.PI / 2); g.scale(1, 0.42, 1); g.translate(0, cy0 + crestH, 0); k.put(g, STONE); }
+    { const g = new THREE.CylinderGeometry(crestW / 2, crestW / 2, 1.6, 24, 1, false, Math.PI / 2, Math.PI); g.rotateX(Math.PI / 2); g.scale(1, 0.42, 1); g.translate(0, cy0 + crestH, 0); k.put(g, STONE); }
     for (const f of [-1, 1]) {
       k.box(5.2, 2.6, 0.08, 0, cy0 + 1.75, f * 0.82, GRAN);
       k.box(5.5, 0.12, 0.1, 0, cy0 + 3.1, f * 0.86, GOLD, 'lit');
@@ -321,10 +340,10 @@ export default async function landmarks(ctx) {
       for (let t = 0; t <= 1; t += 0.12) { const [wx, wz] = k.w(x0 + (x1 - x0) * t, 0); col(wx, wz, 0.5); }
     }
     // island between the lanes: kerb, lawn, flowers and the security cabin
-    k.box(11.8, 0.25, 12.5, 0, 0.125, -4.6, '#c9c2b3');
-    k.box(11.4, 0.06, 12.1, 0, 0.27, -4.6, '#6a9a45');
-    flowerBed(k, -3.2, -8.2, 4.4, 2.4, R); flowerBed(k, 3.2, -8.2, 4.4, 2.4, R);
-    flowerBed(k, 0, -12.6, 8, 1.6, R);
+    k.box(11.8, 0.25, 14.5, 0, 0.125, -5.6, '#c9c2b3');
+    k.box(11.4, 0.06, 14.1, 0, 0.27, -5.6, '#6a9a45');
+    flowerBed(k, -3.2, -7.6, 4.4, 2.4, R, { h: 0.5 }); flowerBed(k, 3.2, -7.6, 4.4, 2.4, R, { h: 0.5 });
+    flowerBed(k, 0, -11.4, 9, 1.6, R, { h: 0.5 });
     // cabin
     k.box(3.4, 2.7, 3.0, 0, 1.6, -1.4, '#f1ece2');
     k.box(3.5, 0.9, 3.1, 0, 0.7, -1.4, '#7b3b2b');
@@ -359,14 +378,17 @@ export default async function landmarks(ctx) {
     const mv = textMat(t2.tex, '#ffffff'); textMats.push(mv);
     const vh = 2.3;
     root.add(new THREE.Mesh(texPlanes(k, vh * t2.aspect, vh, [[0, cy0 + 1.8, 0.87, 0], [0, cy0 + 1.8, -0.87, Math.PI]]), mv));
-    // warm wash on the lettering at night
-    beams.push(...[-1, 1].map((f) => { const g = new THREE.PlaneGeometry(span * 2, 4.5); g.rotateX(-0.35 * f); if (f < 0) g.rotateY(Math.PI); g.translate(0, (beamY0 + beamY1) / 2 - 1.5, f * 2.6); g.applyMatrix4(k.m); return g; }));
+    for (const s of [-1, 1]) for (const f of [-1, 1]) {
+      const pl = new THREE.PlaneGeometry(3.4, 10, 1, 5);
+      beams.push(glowGeo(pl, '#ffd9a0', (x, y) => 0.55 * (0.5 - y / 10) ** 2, new THREE.Matrix4().makeTranslation(s * span, 6, f * 2.0).multiply(new THREE.Matrix4().makeRotationY(f > 0 ? 0 : Math.PI)).premultiply(k.m)));
+    }
     keepOut.push([GX, GZ, 20], [...k.w(0, -8), 10]);
     k.meshes(root);
   });
 
   // =============================================== 2. MAIN GATE FOUNTAIN
   const fountainAt = (k, x, z, R0, tiers) => {
+    const jets = new Jets(); jetSets.push([jets, x, z]);
     k.frame(x, z, 1, 0);
     // paved apron and flower ring
     k.disc(R0 + 2.6, 0, 0.065, 0, '#cfc4ae', 'std', 40);
@@ -497,12 +519,13 @@ export default async function landmarks(ctx) {
     k.frame(P.x, P.z, f[1], -f[0]); // local +z faces the road
     const steps = [[6.6, '#a9a293'], [5.4, '#b5ae9f'], [4.2, '#c1baab']];
     steps.forEach(([s, c], i) => k.box(s, 0.45, s, 0, 0.225 + i * 0.45, 0, c));
-    const pedY = 1.35, pedH = 2.6;
+    const pedY = 1.35, pedH = 2.2;
     k.box(2.9, pedH, 2.9, 0, pedY + pedH / 2, 0, '#2c2b30', 'metal');
     k.box(3.3, 0.3, 3.3, 0, pedY + 0.15, 0, '#3a383e', 'metal');
     k.box(3.3, 0.3, 3.3, 0, pedY + pedH - 0.15, 0, '#3a383e', 'metal');
-    // lotus seat
-    const y0 = pedY + pedH;
+    // lotus seat + figure, built at unit scale then enlarged to monument size
+    const y0 = 0, base = k.m.clone(), S = 1.55;
+    k.m = base.clone().multiply(new THREE.Matrix4().makeTranslation(0, pedY + pedH, 0)).multiply(new THREE.Matrix4().makeScale(S, S, S));
     k.cyl(1.35, 1.15, 0.35, 16, 0, y0 + 0.17, 0, '#b48a3c', 'metal');
     for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; k.ball(0.32, Math.cos(a) * 1.2, y0 + 0.15, Math.sin(a) * 1.2, '#b48a3c', 'metal', 1, 0.5, 1.4, 0); }
     // seated poet in bronze: crossed legs, robed torso, shawl, beard and top-knot, stylus in the raised right hand,
@@ -529,6 +552,7 @@ export default async function landmarks(ctx) {
     k.bar([0.74, ys + 1.08, 0.22], [0.48, ys + 1.6, 0.52], 0.12, BR, 'metal', 7);
     k.ball(0.13, 0.48, ys + 1.62, 0.52, BR, 'metal');
     k.bar([0.48, ys + 1.6, 0.56], [0.46, ys + 2.0, 0.6], 0.025, '#d8b860', 'metal', 5);
+    k.m = base;
     // ground spotlights + a flower ring
     for (const [sx, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) k.box(0.35, 0.25, 0.35, sx * 3.0, 0.15, sz * 3.0, '#fff2cc', 'lit');
     { const g = new THREE.RingGeometry(3.7, 4.5, 4, 1, Math.PI / 4); g.rotateX(-Math.PI / 2); g.translate(0, 0.05, 0); k.put(g, '#5c4330'); }
@@ -556,7 +580,7 @@ export default async function landmarks(ctx) {
     k.ball(0.3, 0, 1.2 + H + 0.25, 0, '#e2bf55', 'metal');
     k.cyl(0.4, 0.4, 0.3, 10, 0, 1.2 + H - 0.4, 0, '#c9ccd1', 'metal');
     col(FX, FZ, 3.1);
-    keepOut.push([FX, FZ, 9]);
+    keepOut.push([FX, FZ, 12]);
     k.meshes(root);
     // the flag: 9 m × 6 m, waving in a vertex shader
     const FW = 9, FH = 6;
@@ -614,10 +638,6 @@ export default async function landmarks(ctx) {
           k.box(secW - 1.4, 0.18, 0.42, x0 + secW / 2 + 0.2, top + 0.09, z0 + tierD * 0.55, c);
         }
       }
-      for (let s = 0; s <= sections; s++) {
-        const x = -half + s * secW;
-        for (let i = 0; i < N * 2; i++) k.box(1.1, 0.04, tierD / 2, x, (tierH * (N - i / 2)) / 1 - tierH / 2 + 0.02, (i * tierD) / 2 + tierD / 4, '#b8b2a6');
-      }
       // front parapet + railing
       k.box(half * 2, 1.0, 0.25, 0, 0.5, N * tierD + 0.12, '#e7e2d8');
       k.box(half * 2, 0.06, 0.06, 0, 1.6, N * tierD + 0.12, '#4d5560', 'metal');
@@ -648,9 +668,10 @@ export default async function landmarks(ctx) {
         for (const z of [-3.66, 3.66]) { k.cyl(0.07, 0.07, 2.44, 8, x, 1.22, z, '#ffffff'); k.bar([x + s * 2, 0, z], [x, 2.44, z], 0.04, '#e6e6e6'); }
         k.bar([x, 2.44, -3.7], [x, 2.44, 3.7], 0.07, '#ffffff', 'std', 8);
         k.bar([x + s * 2, 0.02, -3.66], [x + s * 2, 0.02, 3.66], 0.04, '#e6e6e6');
-        // net
-        const net = new THREE.PlaneGeometry(7.32, 3.2, 1, 1); net.rotateX(Math.PI / 2 - 0.88); net.rotateY(Math.PI / 2); if (s < 0) net.rotateY(Math.PI); net.translate(x + s * 1.0, 1.25, 0);
-        k.put(net, '#f4f4f4', 'glass');
+        // net: sloping back + two side triangles
+        const bx = x + s * 2;
+        k.put(quad([[x, 2.44, -3.66], [x, 2.44, 3.66], [bx, 0, 3.66], [bx, 0, -3.66]]), '#f4f4f4', 'glass');
+        for (const z of [-3.66, 3.66]) k.put(quad([[x, 2.44, z], [x, 0, z], [bx, 0, z], [bx, 0, z]]), '#f4f4f4', 'glass');
       }
       // floodlight towers at the four corners
       const beamGeos = [];
@@ -678,14 +699,16 @@ export default async function landmarks(ctx) {
         const M = new THREE.Matrix4().compose(new THREE.Vector3(...[tx, hy, tz]), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.42, face, 0, 'YXZ')), new THREE.Vector3(1, 1, 1));
         for (const [key, list] of Object.entries(head.b)) for (const gg of list) { gg.applyMatrix4(M); gg.applyMatrix4(k.m); (k.b[key] ||= []).push(gg); }
         // night light cone towards the pitch
-        const cone = new THREE.CylinderGeometry(3, 18, 1, 16, 1, true); cone.translate(0, -0.5, 0);
-        const dir = new THREE.Vector3(-tx, -hy, -tz); const len = dir.length() * 0.85; cone.scale(1, len, 1);
-        cone.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(tx, hy, tz), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.normalize()), new THREE.Vector3(1, 1, 1)));
-        cone.applyMatrix4(k.m);
-        beamGeos.push(cone);
+        const dir = new THREE.Vector3(-tx, -hy, -tz); const len = dir.length() * 0.8;
+        const cone = new THREE.CylinderGeometry(2.5, 16, 1, 16, 4, true); cone.translate(0, -0.5, 0);
+        const CM = new THREE.Matrix4().compose(new THREE.Vector3(tx, hy, tz), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.clone().normalize()), new THREE.Vector3(1, len, 1));
+        beamGeos.push(glowGeo(cone, '#fff1d0', (x, y) => 0.035 * (1 + y) ** 1.8, CM.premultiply(k.m)));
         const [wx, wz] = k.w(tx, tz); col(wx, wz, 1.8); keepOut.push([wx, wz, 5]);
       }
       beams.push(...beamGeos);
+      // floodlit turf: a soft additive pool over the infield
+      const pool = new THREE.RingGeometry(0.01, 1, 48, 6); pool.rotateX(-Math.PI / 2);
+      beams.push(glowGeo(pool, '#e8f2c8', (x, y, z) => 0.3 * (1 - Math.min(1, x * x + z * z)) ** 0.6, new THREE.Matrix4().makeScale(Rc.w / 2 - 6, 1, Rc.h / 2 - 4).premultiply(new THREE.Matrix4().makeTranslation(0, 0.16, 0)).premultiply(k.m)));
       // helipad "H" circles (OSM: Outdoor Stadium Helipad 1 & 2). Pad 2's OSM box straddles the goal line, so its
       // marking sits just behind the goal in the same box.
       const pads = [[43.3, -429.0], [...(() => { const u = -(gl + 12), v = 3.6; return [Rc.cx + u * ax - v * az, Rc.cz + u * az + v * ax]; })()]];
@@ -706,11 +729,10 @@ export default async function landmarks(ctx) {
     const pts = b.pts;
     const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
     // outward-offset polygon for the site fence
-    const off = 6;
+    const off = 4.2;
     const lines = pts.map((a, i) => {
       const bb = pts[(i + 1) % pts.length]; const L = Math.hypot(bb[0] - a[0], bb[1] - a[1]);
       let nx = -(bb[1] - a[1]) / L, nz = (bb[0] - a[0]) / L;
-      if ((a[0] + bb[0]) / 2 + nx - cx < 0 === nx > 0 && ((a[0] + bb[0]) / 2 - cx) * nx + ((a[1] + bb[1]) / 2 - cz) * nz < 0) { nx = -nx; nz = -nz; }
       if (((a[0] + bb[0]) / 2 - cx) * nx + ((a[1] + bb[1]) / 2 - cz) * nz < 0) { nx = -nx; nz = -nz; }
       return { a, b: bb, L, nx, nz, p: [a[0] + nx * off, a[1] + nz * off], d: [(bb[0] - a[0]) / L, (bb[1] - a[1]) / L] };
     });
@@ -730,6 +752,7 @@ export default async function landmarks(ctx) {
       const L = Math.hypot(bb[0] - a[0], bb[1] - a[1]), dx = (bb[0] - a[0]) / L, dz = (bb[1] - a[1]) / L;
       k.frame(a[0], a[1], dx, dz);
       const gap = i === gateEdge ? [L / 2 - 5, L / 2 + 5] : null;
+      const zin = pointInPoly(...k.w(L / 2, 1), fence) ? 1 : -1; // +1 if local +z points into the site
       const runs = gap ? [[0, gap[0]], [gap[1], L]] : [[0, L]];
       for (const [s0, s1] of runs) {
         const l = s1 - s0, m = (s0 + s1) / 2;
@@ -741,23 +764,24 @@ export default async function landmarks(ctx) {
       }
       if (gap) {
         // open gate leaves + site board
-        for (const sg of [-1, 1]) k.box(4.6, 2.2, 0.06, L / 2 + sg * 5 - sg * 0.3, 1.2, -2.3, '#2f6fb2', 'std', sg * 1.2);
-        k.box(0.15, 4.2, 0.15, L / 2 - 8, 2.1, -0.5, '#7a7d80', 'metal'); k.box(0.15, 4.2, 0.15, L / 2 - 12, 2.1, -0.5, '#7a7d80', 'metal');
-        k.box(4.6, 2.0, 0.1, L / 2 - 10, 3.3, -0.42, '#f3f1ea');
+        for (const sg of [-1, 1]) k.box(4.6, 2.2, 0.06, L / 2 + sg * 3.6, 1.2, zin * 1.7, '#2f6fb2', 'std', sg * zin * 0.8);
+        k.box(0.15, 4.2, 0.15, L / 2 - 8, 2.1, -zin * 0.5, '#7a7d80', 'metal'); k.box(0.15, 4.2, 0.15, L / 2 - 12, 2.1, -zin * 0.5, '#7a7d80', 'metal');
+        k.box(4.6, 2.0, 0.1, L / 2 - 10, 3.3, -zin * 0.42, '#f3f1ea');
         const st = textTex('SAFETY FIRST', { font: '800 80px "DM Sans", system-ui, sans-serif', color: '#c62828', sub: 'HELMET  ·  SHOES  ·  JACKET', subColor: '#1d2c4c', bg: '#f3f1ea', h: 110, pad: 18 });
         const sm = new THREE.MeshStandardMaterial({ map: st.tex, roughness: 0.7 });
-        root.add(new THREE.Mesh(texPlanes(k, 4.3, 4.3 / st.aspect, [[L / 2 - 10, 3.3, -0.36, Math.PI]]), sm));
+        root.add(new THREE.Mesh(texPlanes(k, 4.3, 4.3 / st.aspect, [[L / 2 - 10, 3.3, -zin * 0.48, zin > 0 ? Math.PI : 0]]), sm));
         // heaps, bricks and the site office inside the gate
-        const yard = (u, v) => [L / 2 + u, -v];
+        const yard = (u, v) => [L / 2 + u, zin * v];
         const heap = (u, v, r, hh, c) => { const [x, z] = yard(u, v); const g = new THREE.ConeGeometry(r, hh, 11, 2); const p = g.attributes.position; for (let j = 0; j < p.count; j++) { const yy = p.getY(j); if (yy < hh / 2 - 0.01) { p.setX(j, p.getX(j) * (0.9 + Math.random() * 0.2)); p.setZ(j, p.getZ(j) * (0.9 + Math.random() * 0.2)); } } g.computeVertexNormals(); g.translate(x, hh / 2, z); k.put(g, c); const [wx, wz] = k.w(x, z); col(wx, wz, r * 0.8); };
-        heap(-14, 3.2, 2.6, 1.9, '#d6b37c'); heap(-19.5, 3.0, 2.2, 1.5, '#cfa96f'); heap(13, 3.2, 2.4, 1.6, '#8e8b86');
-        for (let j = 0; j < 3; j++) { const [x, z] = yard(18 + j * 1.6, 2.6); k.box(1.2, 0.9, 1.0, x, 0.45, z, '#a8492f'); }
-        { const [x, z] = yard(21, 3.2); k.box(3.2, 0.25, 1.2, x, 0.12, z, '#6e5136'); for (let j = 0; j < 5; j++) k.box(3.0, 0.1, 0.14, x, 0.3 + j * 0.11, z - 0.4 + (j % 3) * 0.3, '#7d7f82', 'metal'); }
+        heap(-14, 2.0, 1.7, 1.4, '#d6b37c'); heap(-18, 2.0, 1.5, 1.1, '#cfa96f'); heap(13, 2.0, 1.6, 1.2, '#8e8b86');
+        for (let j = 0; j < 3; j++) { const [x, z] = yard(18 + j * 1.6, 2.0); k.box(1.2, 0.9, 1.0, x, 0.45, z, '#a8492f'); }
+        { const [x, z] = yard(23, 2.0); k.box(3.2, 0.25, 1.2, x, 0.12, z, '#6e5136'); for (let j = 0; j < 5; j++) k.box(3.0, 0.1, 0.14, x, 0.3 + j * 0.11, z - 0.4 + (j % 3) * 0.3, '#7d7f82', 'metal'); }
       }
     }
-    // scaffolding + green safety net on the façade facing the road
-    {
-      const l = lines[gateEdge];
+    // scaffolding + green safety net on the road façade and the longest other façade
+    const other = lines.map((l, i) => [l.L, i]).filter(([, i]) => i !== gateEdge).sort((p, q) => q[0] - p[0])[0][1];
+    for (const ei of [gateEdge, other]) {
+      const l = lines[ei];
       const L = l.L;
       // frame along the building edge with +z pointing out of the building
       const dx = l.d[0], dz = l.d[1];
@@ -771,7 +795,7 @@ export default async function landmarks(ctx) {
       for (let y = 4; y <= top; y += 4) k.box(L - 1.8, 0.06, 1.3, L / 2, y, 1.6, '#a88454');
       for (let x = 1; x < L - 5; x += 5) k.beam([x, 0.1, 2.25], [x + 5, 10, 2.25], 0.05, 0.05, '#9da3a8', 'metal');
       const nets = [[0.12, 0.38], [0.5, 0.7], [0.82, 0.95]];
-      for (const [u0, u1] of nets) k.box((u1 - u0) * L, top * 0.55, 0.03, ((u0 + u1) / 2) * L, top * 0.72, 2.45, '#3c8a4f');
+      for (const [u0, u1] of nets) k.box((u1 - u0) * L, top * 0.55, 0.03, ((u0 + u1) / 2) * L, top * 0.72, 2.45, '#2f9a55', 'glass');
     }
     // next floor going up: columns with rebar on the roof
     {
@@ -832,7 +856,7 @@ export default async function landmarks(ctx) {
     tk.ball(0.25, 0, -1.5 - drop, 0, '#444', 'metal');
     const trolley = new THREE.Group(); jib.add(trolley); tk.meshes(trolley);
     anim.crane = { jib, trolley, JL };
-    keepOut.push([cx, cz, 70]);
+    keepPolys.push(fence);
   });
 
   // =============================================== 8. VIT LAKE: jetty, benches, lotus, egrets, ducks
@@ -851,9 +875,9 @@ export default async function landmarks(ctx) {
     const WOOD = '#8a6143', WOOD2 = '#6e4a31', DY = 0.65;
     for (let z = -3; z < 12; z += 0.5) k.box(2.6, 0.08, 0.44, 0, DY, z + 0.25, z % 1 ? WOOD : '#94694a');
     k.box(5.4, 0.08, 5.4, 0, DY, 14.7, WOOD);
-    for (let z = -2; z <= 12; z += 2) for (const s of [-1, 1]) { k.cyl(0.1, 0.1, 1.9, 6, s * 1.2, DY - 0.55, z, WOOD2); k.box(0.08, 0.9, 0.08, s * 1.25, DY + 0.45, z, WOOD2); }
+    for (let z = -2; z <= 12; z += 2) for (const s of [-1, 1]) { k.cyl(0.1, 0.1, DY + 0.6, 6, s * 1.2, (DY - 0.6) / 2, z, WOOD2); k.box(0.08, 0.9, 0.08, s * 1.25, DY + 0.45, z, WOOD2); }
     for (const s of [-1, 1]) k.box(0.07, 0.07, 14, s * 1.25, DY + 0.9, 5, WOOD2);
-    for (const [x, z] of [[-2.6, 12], [2.6, 12], [-2.6, 17.4], [2.6, 17.4], [0, 17.4], [-2.6, 14.7], [2.6, 14.7]]) { k.cyl(0.12, 0.12, 2.0, 6, x, DY - 0.5, z, WOOD2); k.box(0.08, 0.9, 0.08, x, DY + 0.45, z, WOOD2); }
+    for (const [x, z] of [[-2.6, 12], [2.6, 12], [-2.6, 17.4], [2.6, 17.4], [0, 17.4], [-2.6, 14.7], [2.6, 14.7]]) { k.cyl(0.12, 0.12, DY + 0.6, 6, x, (DY - 0.6) / 2, z, WOOD2); k.box(0.08, 0.9, 0.08, x, DY + 0.45, z, WOOD2); }
     k.box(5.3, 0.07, 0.07, 0, DY + 0.9, 17.4, WOOD2); for (const s of [-1, 1]) k.box(0.07, 0.07, 5.4, s * 2.6, DY + 0.9, 14.7, WOOD2);
     k.box(1.6, 0.06, 0.45, 0, DY + 0.45, 16.6, WOOD); k.box(1.6, 0.4, 0.06, 0, DY + 0.75, 16.85, WOOD);
     keepOut.push([...k.w(0, -2), 4]);
@@ -931,13 +955,14 @@ export default async function landmarks(ctx) {
     for (let i = 0; i < nd; i++) {
       for (let t = 0; t < 30; t++) {
         const s = 0.15 + R() * 0.7;
-        const x = ea[0] + (eb[0] - ea[0]) * s - dz * into * -1 * 0, z = ea[1] + (eb[1] - ea[1]) * s;
-        const cx = x - dz * into * -1 * (7 + R() * 14) * -1, cz = z + dx * into * (7 + R() * 14);
+        const x = ea[0] + (eb[0] - ea[0]) * s, z = ea[1] + (eb[1] - ea[1]) * s, off = 7 + R() * 14;
+        const cx = x - dz * into * off, cz = z + dx * into * off;
         const r = 2 + R() * 3;
         if ([0, 1, 2, 3].every((q) => pointInPoly(cx + Math.cos(q * 1.57) * (r + 1), cz + Math.sin(q * 1.57) * (r + 1), lp))) { loops.push([cx, cz, r, R() * 6.28, (0.12 + R() * 0.1) * (R() < 0.5 ? -1 : 1)]); break; }
       }
     }
     ducks.count = loops.length;
+    anim.lakeInfo = { benches: nb, egrets: ne, ducks: loops.length };
     anim.ducks = { mesh: ducks, loops, M: new THREE.Matrix4(), Q: new THREE.Quaternion(), P: new THREE.Vector3(), S: new THREE.Vector3(1, 1, 1) };
   });
 
@@ -945,7 +970,7 @@ export default async function landmarks(ctx) {
   run('sjt', () => {
     const b = bName('r20995799');
     if (!b) return;
-    const h = (b.h || 42.9) + 0.9, H = 3.6;
+    const h = (b.h || 42.9) + 0.9, H = 4.6;
     const { map, em } = crownTex();
     const pos = [], uv = [], nor = [];
     let L = 0;
@@ -1032,10 +1057,16 @@ export default async function landmarks(ctx) {
       textMats.push(Object.assign(wm, { _k: 0.55 }));
       const mesh = new THREE.Mesh(mergeGeometries(gs), wm); mesh.receiveShadow = true; mesh.renderOrder = 1; root.add(mesh);
     }
-    if (jets.d.length) root.add(jets.mesh());
+    for (const [jets, x, z] of jetSets) {
+      if (!jets.d.length) continue;
+      const m = jets.mesh();
+      m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, 3, z), 12);
+      m.frustumCulled = true;
+      root.add(m);
+    }
     if (beams.length) {
-      const bm = new THREE.MeshBasicMaterial({ color: '#fff1d0', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-      const mesh = new THREE.Mesh(mergeGeometries(beams.map((g) => { for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k); return g.index ? g.toNonIndexed() : g; })), bm);
+      const bm = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false, polygonOffset: true, polygonOffsetFactor: -10, polygonOffsetUnits: -10 });
+      const mesh = new THREE.Mesh(mergeGeometries(beams), bm);
       mesh.renderOrder = 4; mesh.visible = false; root.add(mesh);
       anim.beams = mesh;
     }
@@ -1045,7 +1076,7 @@ export default async function landmarks(ctx) {
   run('trees', () => {
     const grid = new Grid(25);
     for (const c of keepOut) grid.insertBox(c, c[0] - c[2], c[1] - c[2], c[0] + c[2], c[1] + c[2]);
-    const inside = (x, z) => { for (const c of grid.query(x, z, 0)) if ((x - c[0]) ** 2 + (z - c[1]) ** 2 < c[2] * c[2]) return true; return false; };
+    const inside = (x, z) => { for (const c of grid.query(x, z, 0)) if ((x - c[0]) ** 2 + (z - c[1]) ** 2 < c[2] * c[2]) return true; return keepPolys.some((p) => pointInPoly(x, z, p)); };
     const Z = new THREE.Matrix4().makeScale(0, 0, 0);
     let n = 0;
     for (const o of scene.children) {
@@ -1059,7 +1090,7 @@ export default async function landmarks(ctx) {
       if (hit) { o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere?.(); }
     }
     for (const list of world.treeGrid.map.values()) for (let i = list.length - 1; i >= 0; i--) if (inside(list[i][0], list[i][1])) list.splice(i, 1);
-    console.info('landmarks: cleared', n, 'tree instances');
+    console.info('landmarks: cleared', n, 'tree instances;', 'lake', JSON.stringify(anim.lakeInfo));
   });
 
   // =============================================== per-frame
@@ -1068,8 +1099,8 @@ export default async function landmarks(ctx) {
     update(dt, f) {
       const night = f.night || 0;
       U.time.value = f.elapsed; U.night.value = night; U.glow.value = night * 1.15;
-      for (const m of textMats) m.emissiveIntensity = night * (m._k ?? 1.25) + (m._k === 0.55 ? 0.08 : 0);
-      if (anim.beams) { anim.beams.visible = night > 0.05; anim.beams.material.opacity = night * 0.05; }
+      for (const m of textMats) m.emissiveIntensity = night * (m._k ?? 1.25);
+      if (anim.beams) { anim.beams.visible = night > 0.05; anim.beams.material.opacity = night; }
       if (anim.flag) anim.flag.rotation.y = -0.35 + Math.sin(f.elapsed * 0.07) * 0.35 + Math.sin(f.elapsed * 0.31) * 0.05;
       if (anim.crane) {
         const c = anim.crane;

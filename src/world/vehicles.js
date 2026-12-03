@@ -1,0 +1,762 @@
+// Traffic: VIT's electric battery cars shuttling between the Main Gate, TT, SJT, PRP and the men's hostels (hop on with E),
+// VIT buses at the Katpadi Road bus stop, and Katpadi-Road traffic — cars, yellow-black autos and two-wheelers — all on
+// Tamil Nadu "TN 23" (Vellore RTO) number plates.
+//
+// Every vehicle type is one GPU-rigged InstancedMesh (see life.js), so the whole layer is a handful of draw calls.
+import * as THREE from 'three';
+import { rigPart, rigMerge, rigMaterials, RigCrowd, makeStudentCrowd, applyLook } from './life.js';
+import { rng, hashStr, closestOnSeg } from './geo.js';
+import { randomLook } from './avatar.js';
+
+const NO_RIG = 'void rigApply(inout vec3 p, inout vec3 n) {}';
+// fixed colour slots 5.. : seat, tyre, chassis, glass, dark trim, chrome, skin, headlamp (12), tail lamp (13)
+const FIXED = ['#2d3b34', '#161616', '#55595e', '#26323b', '#1e1e20', '#b9bcbf', '#8d5a3b', '#fff3cf', '#ff2a1a'];
+const SEAT = 5, TYRE = 6, CHASSIS = 7, GLASS = 8, DARK = 9, CHROME = 10, SKIN = 11, HEAD = 12, TAIL = 13;
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const wheel = (r, w) => new THREE.CylinderGeometry(r, r, w, 10).rotateZ(Math.PI / 2);
+
+/* ------------------------------------------------------------------ models (all face +z) */
+function batteryCarGeo() {
+  const P = [], p = (g, slot, at, rot) => P.push(rigPart(g, slot, 0, 0, { at, rot }));
+  p(box(1.36, 0.22, 3.5), 0, [0, 0.44, 0]);
+  p(box(1.38, 0.09, 3.52), 1, [0, 0.33, 0]);
+  p(box(1.3, 0.5, 0.55), 0, [0, 0.8, 1.48]);
+  p(box(1.32, 0.07, 0.57), 1, [0, 0.66, 1.48]);
+  p(box(1.36, 0.24, 0.14), CHASSIS, [0, 0.44, -1.8]);
+  for (const x of [-0.62, 0.62]) for (const z of [-1.15, 1.15]) p(wheel(0.24, 0.18), TYRE, [x, 0.24, z]);
+  // benches: driver row and middle row face forward, last row faces back
+  for (const [zc, zb] of [[0.72, 0.48], [-0.1, -0.34], [-1.02, -0.78]]) { p(box(1.24, 0.1, 0.44), SEAT, [0, 0.6, zc]); p(box(1.24, 0.42, 0.07), SEAT, [0, 0.86, zb]); }
+  for (const x of [-0.645, 0.645]) for (const z of [1.25, -0.56, -1.72]) p(box(0.05, 1.42, 0.05), 0, [x, 1.25, z]);
+  p(box(1.5, 0.07, 3.75), 0, [0, 2.0, -0.22]);
+  p(box(1.52, 0.17, 3.77), 1, [0, 1.89, -0.22]);
+  p(box(1.24, 0.72, 0.03), GLASS, [0, 1.38, 1.25], [-0.1, 0, 0]);
+  p(new THREE.TorusGeometry(0.15, 0.02, 4, 12), DARK, [-0.3, 1.05, 1.05], [-1.0, 0, 0]);
+  for (const x of [-0.42, 0.42]) { p(box(0.2, 0.1, 0.04), HEAD, [x, 0.86, 1.77]); p(box(0.14, 0.08, 0.04), TAIL, [x * 1.3, 0.48, -1.88]); }
+  return rigMerge(P);
+}
+function busGeo() {
+  const P = [], p = (g, slot, at) => P.push(rigPart(g, slot, 0, 0, { at }));
+  p(box(2.5, 1.15, 10.6), 0, [0, 1.0, 0]);
+  p(box(2.52, 0.24, 10.62), 1, [0, 1.66, 0]);
+  p(box(2.53, 0.8, 9.9), GLASS, [0, 2.18, 0]);
+  for (const z of [-5.12, 5.12]) p(box(2.5, 0.8, 0.36), 0, [0, 2.18, z]);
+  for (const z of [-2.6, 0, 2.6]) p(box(2.55, 0.8, 0.12), 0, [0, 2.18, z]);
+  p(box(2.3, 0.95, 0.05), GLASS, [0, 2.05, 5.31]);
+  p(box(2.5, 0.36, 10.6), 0, [0, 2.76, 0]);
+  for (const x of [-1.24, 1.24]) p(box(0.06, 0.1, 10.62), 1, [x, 2.9, 0]);
+  for (const x of [-1.1, 1.1]) for (const z of [-3.7, 3.4]) p(wheel(0.5, 0.32), TYRE, [x, 0.5, z]);
+  for (const z of [-5.33, 5.33]) p(box(2.54, 0.26, 0.1), DARK, [0, 0.52, z]);
+  for (const x of [-0.85, 0.85]) { p(box(0.34, 0.16, 0.04), HEAD, [x, 0.85, 5.32]); p(box(0.2, 0.3, 0.04), TAIL, [x * 1.2, 1.0, -5.32]); }
+  return rigMerge(P);
+}
+function carGeo() {
+  const P = [], p = (g, slot, at) => P.push(rigPart(g, slot, 0, 0, { at }));
+  p(box(1.7, 0.62, 4.0), 0, [0, 0.62, 0]);
+  p(box(1.52, 0.34, 2.14), GLASS, [0, 1.11, -0.25]);
+  p(box(1.46, 0.12, 1.95), 0, [0, 1.33, -0.25]);
+  for (const x of [-0.78, 0.78]) for (const z of [-1.3, 1.3]) p(wheel(0.31, 0.22), TYRE, [x, 0.31, z]);
+  for (const z of [-2.02, 2.02]) p(box(1.72, 0.16, 0.1), DARK, [0, 0.4, z]);
+  for (const x of [-0.6, 0.6]) { p(box(0.3, 0.12, 0.04), HEAD, [x, 0.76, 2.01]); p(box(0.26, 0.12, 0.04), TAIL, [x * 1.05, 0.78, -2.01]); }
+  return rigMerge(P);
+}
+function autoGeo() {
+  // Bajaj-style autorickshaw: yellow body, black canvas hood (slot 1 body, 2 hood, 0 driver's shirt)
+  const P = [], p = (g, slot, at, rot) => P.push(rigPart(g, slot, 0, 0, { at, rot }));
+  p(box(1.26, 0.42, 1.75), 1, [0, 0.55, -0.35]);
+  p(box(1.28, 0.1, 1.77), 2, [0, 0.36, -0.35]);
+  p(box(0.78, 0.8, 0.5), 1, [0, 0.78, 0.82]);
+  p(box(0.46, 0.32, 0.3), 1, [0, 0.38, 1.1]);
+  p(box(1.1, 0.58, 0.04), GLASS, [0, 1.38, 0.72], [-0.12, 0, 0]);
+  p(box(1.34, 0.08, 2.0), 2, [0, 1.76, -0.28]);
+  p(box(1.3, 0.95, 0.06), 2, [0, 1.27, -1.22]);
+  for (const x of [-0.645, 0.645]) { p(box(0.04, 0.42, 1.45), 2, [x, 1.53, -0.48]); p(box(0.04, 1.0, 0.04), DARK, [x, 1.26, 0.72]); }
+  p(box(1.1, 0.14, 0.5), SEAT, [0, 0.85, -0.8]);
+  p(box(1.1, 0.4, 0.07), SEAT, [0, 1.1, -1.1]);
+  p(wheel(0.22, 0.12), TYRE, [0, 0.22, 1.12]);
+  for (const x of [-0.58, 0.58]) p(wheel(0.22, 0.14), TYRE, [x, 0.22, -0.75]);
+  // driver
+  p(new THREE.CapsuleGeometry(0.17, 0.3, 2, 7), 0, [0, 1.12, 0.22]);
+  p(new THREE.SphereGeometry(0.11, 8, 6), SKIN, [0, 1.56, 0.25]);
+  p(new THREE.SphereGeometry(0.115, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.5), DARK, [0, 1.58, 0.24]);
+  p(box(0.6, 0.04, 0.04), DARK, [0, 1.12, 0.62]);
+  p(box(0.16, 0.12, 0.05), HEAD, [0, 1.0, 1.08]);
+  for (const x of [-0.52, 0.52]) p(box(0.1, 0.1, 0.04), TAIL, [x, 0.6, -1.24]);
+  return rigMerge(P);
+}
+function bikeGeo() {
+  // scooter/motorbike with rider: slot 0 shirt, 1 bike, 2 helmet, 3 pants
+  const P = [], p = (g, slot, at, rot) => P.push(rigPart(g, slot, 0, 0, { at, rot }));
+  p(box(0.36, 0.42, 1.15), 1, [0, 0.55, -0.08]);
+  p(box(0.4, 0.68, 0.14), 1, [0, 0.76, 0.52]);
+  p(box(0.3, 0.1, 0.62), DARK, [0, 0.82, -0.18]);
+  p(box(0.62, 0.05, 0.05), DARK, [0, 1.12, 0.56]);
+  for (const z of [-0.6, 0.62]) p(wheel(0.24, 0.1), TYRE, [0, 0.24, z]);
+  p(box(0.14, 0.1, 0.05), HEAD, [0, 1.02, 0.62]);
+  p(box(0.12, 0.06, 0.04), TAIL, [0, 0.78, -0.67]);
+  // rider
+  p(new THREE.CapsuleGeometry(0.17, 0.34, 2, 7), 0, [0, 1.32, -0.16], [0.18, 0, 0]);
+  p(new THREE.SphereGeometry(0.11, 8, 6), SKIN, [0, 1.75, -0.1]);
+  p(new THREE.SphereGeometry(0.135, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.62), 2, [0, 1.77, -0.11]);
+  for (const s of [-1, 1]) {
+    p(new THREE.CapsuleGeometry(0.07, 0.36, 2, 5), 3, [s * 0.13, 0.96, 0.02], [-1.35, 0, 0]);
+    p(new THREE.CapsuleGeometry(0.06, 0.34, 2, 5), 3, [s * 0.15, 0.66, 0.24], [0.15, 0, 0]);
+    p(new THREE.CapsuleGeometry(0.05, 0.42, 2, 5), 0, [s * 0.22, 1.33, 0.2], [-1.05, 0, s * 0.1]);
+  }
+  return rigMerge(P);
+}
+
+/* ------------------------------------------------------------------ texture atlases */
+function decalAtlas() {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const x = c.getContext('2d');
+  const F = '"DM Sans", system-ui, sans-serif';
+  // A (0,0)-(512,256): roof of the battery car
+  x.fillStyle = '#f7f7f4'; x.fillRect(0, 0, 512, 256);
+  x.strokeStyle = '#178a4a'; x.lineWidth = 14; x.strokeRect(10, 10, 492, 236);
+  x.fillStyle = '#1f4aa8'; x.font = `800 150px ${F}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('VIT', 256, 136);
+  // B (0,256)-(1024,320): battery-car roof fascia strip
+  x.fillStyle = '#178a4a'; x.fillRect(0, 256, 1024, 64);
+  x.fillStyle = '#fff'; x.font = `800 44px ${F}`; x.fillText('VIT', 300, 290); x.fillText('VIT', 724, 290);
+  x.font = `600 22px ${F}`; x.fillText('battery car  ·  please hold the rail', 512, 291);
+  // C (512,0)-(1024,128): battery-car front board
+  x.fillStyle = '#178a4a'; x.fillRect(512, 0, 512, 128);
+  x.fillStyle = '#fff'; x.font = `800 92px ${F}`; x.fillText('VIT', 768, 68);
+  // E (512,128)-(1024,256): bus destination board
+  x.fillStyle = '#111'; x.fillRect(512, 128, 512, 128);
+  x.fillStyle = '#ffb21e'; x.font = `700 62px ${F}`; x.fillText('VIT  CAMPUS', 768, 194);
+  // D (0,320)-(1024,448): bus side livery
+  x.fillStyle = '#ffffff'; x.fillRect(0, 320, 1024, 128);
+  x.fillStyle = '#1f4aa8'; x.font = `800 96px ${F}`; x.textAlign = 'left'; x.fillText('VIT', 20, 388);
+  x.font = `700 40px ${F}`; x.fillText('Vellore Institute of Technology', 225, 390);
+  // F (0,448)-(1024,512): bus back
+  x.fillStyle = '#1f4aa8'; x.fillRect(0, 448, 1024, 64);
+  x.fillStyle = '#fff'; x.font = `800 48px ${F}`; x.textAlign = 'center'; x.fillText('VIT  ·  VELLORE', 512, 482);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+// quad facing +z (or as rotated) with UVs into an atlas rectangle given in pixels (canvas y down)
+function decalQuad(w, h, [u0, v0, u1, v1], at, rotY = 0, rotX = 0) {
+  const g = new THREE.PlaneGeometry(w, h);
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) ? u1 : u0) / 1024, 1 - (uv.getY(i) ? v0 : v1) / 512);
+  if (rotX) g.rotateX(rotX);
+  if (rotY) g.rotateY(rotY);
+  g.translate(at[0], at[1], at[2]);
+  return g;
+}
+const PLATE_COLS = 4, PLATE_ROWS = 16;
+function plateAtlas(list) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
+  const x = c.getContext('2d');
+  list.forEach((p, i) => {
+    const cx = (i % PLATE_COLS) * 256, cy = Math.floor(i / PLATE_COLS) * 64;
+    x.fillStyle = p.yellow ? '#f6cd2a' : '#fbfbf6'; x.fillRect(cx + 2, cy + 2, 252, 60);
+    x.strokeStyle = '#111'; x.lineWidth = 4; x.strokeRect(cx + 5, cy + 5, 246, 54);
+    x.fillStyle = '#111'; x.font = '700 38px "JetBrains Mono", "DM Mono", ui-monospace, monospace'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(p.text, cx + 128, cy + 34, 232);
+  });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+const LETTERS = 'ABCDEFGHJKLMNPRSTUVWXYZ';
+function tnPlate(r) {
+  const two = r() < 0.85;
+  const s = LETTERS[Math.floor(r() * LETTERS.length)] + (two ? LETTERS[Math.floor(r() * LETTERS.length)] : '');
+  return `TN 23 ${s} ${1 + Math.floor(r() * 9998)}`.replace(/ (\d{1,3})$/, (m, d) => ' ' + d.padStart(4, '0'));
+}
+
+/* ------------------------------------------------------------------ path helpers */
+function chaikin(pts, it = 2) {
+  for (let k = 0; k < it; k++) {
+    const out = [pts[0]];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      out.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+    }
+    out.push(pts[pts.length - 1]);
+    pts = out;
+  }
+  return pts;
+}
+function resample(pts, step) {
+  const out = [pts[0]];
+  let carry = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    let t = step - carry;
+    while (t <= L) { out.push([a[0] + ((b[0] - a[0]) * t) / L, a[1] + ((b[1] - a[1]) * t) / L]); t += step; }
+    carry = L - (t - step);
+  }
+  const last = pts[pts.length - 1];
+  if (Math.hypot(last[0] - out[out.length - 1][0], last[1] - out[out.length - 1][1]) > step * 0.3) out.push(last);
+  return out;
+}
+// offset each point to the left of the direction of travel (India keeps left)
+function offsetLeft(pts, off) {
+  return pts.map((p, i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+    const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1;
+    return [p[0] + (dz / L) * off, p[1] - (dx / L) * off];
+  });
+}
+class Path {
+  constructor(pts, closed = false) {
+    this.p = pts; this.closed = closed;
+    this.s = [0];
+    for (let i = 1; i < pts.length; i++) this.s.push(this.s[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    this.L = this.s[this.s.length - 1] + (closed ? Math.hypot(pts[0][0] - pts.at(-1)[0], pts[0][1] - pts.at(-1)[1]) : 0);
+    if (closed) { this.p = [...pts, pts[0]]; this.s.push(this.L); }
+  }
+  at(s, out) {
+    const L = this.L;
+    s = this.closed ? ((s % L) + L) % L : Math.min(L, Math.max(0, s));
+    const S = this.s;
+    let lo = 0, hi = S.length - 2;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (S[m] <= s) lo = m; else hi = m - 1; }
+    const i = lo;
+    const t = (s - S[i]) / (S[i + 1] - S[i] || 1), a = this.p[i], b = this.p[i + 1];
+    out[0] = a[0] + (b[0] - a[0]) * t; out[1] = a[1] + (b[1] - a[1]) * t;
+    return out;
+  }
+  nearest(x, z) {
+    let bi = 0, bd = Infinity;
+    for (let i = 0; i < this.p.length; i += 2) { const d = (this.p[i][0] - x) ** 2 + (this.p[i][1] - z) ** 2; if (d < bd) { bd = d; bi = i; } }
+    return [this.s[bi], Math.sqrt(bd)];
+  }
+}
+
+/* ------------------------------------------------------------------ battery-car routes */
+const BC_ROUTES = [
+  { name: 'Gate ⇄ TT ⇄ SJT ⇄ PRP', cars: 4, stops: [['Main Gate', -463, 355], ['SMV · Foodys', -250, 345], ['Technology Tower', -79, 190], ['Silver Jubilee Tower', 395, 130], ['Pearl Research Park', 659, 110]] },
+  { name: 'Gate ⇄ Men\'s Hostels', cars: 3, stops: [['Main Gate', -463, 355], ['Library · Woodys', -330, 252], ['Main Subway', -207, 70], ['J · H Block', -200, -60], ['D · E Block', -60, -90]] },
+];
+const SEATS = [[-0.3, 0.72, 0], [0.3, 0.72, 0], [-0.4, -0.1, 0], [0, -0.1, 0], [0.4, -0.1, 0], [-0.4, -1.02, Math.PI], [0, -1.02, Math.PI], [0.4, -1.02, Math.PI]];
+const SEAT_Y = 0.2;
+
+export default async function vehicles(ctx) {
+  const { scene, world, data, quality, camera, ui, player } = ctx;
+  const R = rng(4523);
+  const VT = { residential: 1, unclassified: 1, service: 1.6 };
+  const tmp = [0, 0], tmp2 = [0, 0];
+
+  /* ---------- campus drive graph + Dijkstra */
+  const nx = [], nz = [], adj = [], key = new Map();
+  const nodeId = (x, z) => { const k = Math.round(x) + ',' + Math.round(z); let i = key.get(k); if (i == null) { i = nx.length; nx.push(x); nz.push(z); adj.push([]); key.set(k, i); } return i; };
+  for (const rd of data.roads) {
+    const c = VT[rd.type]; if (!c) continue;
+    let prev = null;
+    for (const q of rd.pts) { const i = nodeId(q[0], q[1]); if (prev != null && prev !== i) { const L = Math.hypot(nx[i] - nx[prev], nz[i] - nz[prev]) * c; adj[prev].push([i, L]); adj[i].push([prev, L]); } prev = i; }
+  }
+  const nearNode = (x, z) => { let b = 0, bd = Infinity; for (let i = 0; i < nx.length; i++) { if (!adj[i].length) continue; const d = (nx[i] - x) ** 2 + (nz[i] - z) ** 2; if (d < bd) { bd = d; b = i; } } return b; };
+  function dijkstra(a, b) {
+    const n = nx.length, D = new Float64Array(n).fill(Infinity), P = new Int32Array(n).fill(-1), done = new Uint8Array(n);
+    D[a] = 0;
+    for (;;) {
+      let u = -1, bd = Infinity;
+      for (let i = 0; i < n; i++) if (!done[i] && D[i] < bd) { bd = D[i]; u = i; }
+      if (u < 0 || u === b) break;
+      done[u] = 1;
+      for (const [v, w] of adj[u]) if (D[u] + w < D[v]) { D[v] = D[u] + w; P[v] = u; }
+    }
+    const path = []; for (let u = b; u >= 0; u = P[u]) path.push(u);
+    return path.reverse();
+  }
+  const LANE = 1.45;
+  function uturn(c, a, b, dir) {
+    const out = [];
+    const ta = Math.atan2(a[1] - c[1], a[0] - c[0]), tm = Math.atan2(dir[1], dir[0]);
+    const sgn = Math.sign(Math.atan2(Math.sin(tm - ta), Math.cos(tm - ta))) || 1;
+    for (let k = 1; k < 8; k++) { const t = ta + (sgn * Math.PI * k) / 8; out.push([c[0] + Math.cos(t) * LANE, c[1] + Math.sin(t) * LANE]); }
+    return out;
+  }
+  const routes = BC_ROUTES.map((def) => {
+    const ids = def.stops.map(([, x, z]) => nearNode(x, z));
+    let nodes = [];
+    for (let i = 0; i < ids.length - 1; i++) { const seg = dijkstra(ids[i], ids[i + 1]); nodes = nodes.concat(nodes.length ? seg.slice(1) : seg); }
+    const raw = nodes.map((n) => [nx[n], nz[n]]);
+    const mid = resample(chaikin(resample(raw, 4), 2), 1);
+    const fwd = offsetLeft(mid, LANE), back = offsetLeft(mid.slice().reverse(), LANE);
+    const e = mid.length - 1;
+    const dEnd = [mid[e][0] - mid[e - 1][0], mid[e][1] - mid[e - 1][1]], dStart = [mid[0][0] - mid[1][0], mid[0][1] - mid[1][1]];
+    const loop = [...fwd, ...uturn(mid[e], fwd[e], back[0], dEnd), ...back, ...uturn(mid[0], back[e], fwd[0], dStart)];
+    const path = new Path(loop, true);
+    // stops on both carriageways
+    const stops = [];
+    const half = fwd.length;
+    def.stops.forEach(([name, x, z], k) => {
+      const nn = ids[k];
+      for (const [i0, i1] of [[0, half], [half, loop.length]]) {
+        let bi = i0, bd = Infinity;
+        for (let i = i0; i < i1; i++) { const d = (loop[i][0] - nx[nn]) ** 2 + (loop[i][1] - nz[nn]) ** 2; if (d < bd) { bd = d; bi = i; } }
+        const s = path.s[bi];
+        if (!stops.some((q) => Math.abs(q.s - s) < 25)) stops.push({ name, s });
+      }
+    });
+    stops.sort((a, b) => a.s - b.s);
+    return { def, path, stops };
+  });
+
+  /* ---------- battery cars */
+  const nCars = routes.reduce((n, r) => n + r.def.cars, 0);
+  const bcMats = rigMaterials('bcar', NO_RIG, FIXED, { rough: 0.55 });
+  const bc = new RigCrowd(batteryCarGeo(), bcMats, nCars);
+  for (let i = 0; i < nCars; i++) { bc.color(i, 0, '#f4f5f1'); bc.color(i, 1, '#178a4a'); }
+  scene.add(bc.mesh);
+  const atlas = decalAtlas();
+  const decalMat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 });
+  const bcDecalGeo = (() => {
+    const parts = [
+      decalQuad(3.3, 1.3, [0, 0, 512, 256], [0, 2.04, -0.22], Math.PI / 2, -Math.PI / 2),
+      decalQuad(3.6, 0.15, [0, 256, 1024, 320], [0.762, 1.89, -0.22], Math.PI / 2),
+      decalQuad(3.6, 0.15, [0, 256, 1024, 320], [-0.762, 1.89, -0.22], -Math.PI / 2),
+      decalQuad(0.86, 0.22, [512, 0, 1024, 128], [0, 2.16, 1.6]),
+      decalQuad(0.86, 0.22, [512, 0, 1024, 128], [0, 2.16, 1.58], Math.PI),
+    ];
+    return mergeSimple(parts);
+  })();
+  const bcDecal = new THREE.InstancedMesh(bcDecalGeo, decalMat, nCars);
+  bcDecal.frustumCulled = false; bcDecal.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(bcDecal);
+  // little sign posts on the roof for the front board
+  const cars = [];
+  for (const rt of routes) for (let k = 0; k < rt.def.cars; k++) {
+    const s = (rt.path.L * k) / rt.def.cars + R() * 20;
+    const car = { i: cars.length, rt, s, v: 0, dwell: 0, next: 0, x: 0, z: 0, h: 0, occ: 0 };
+    car.next = rt.stops.findIndex((q) => q.s > s); if (car.next < 0) car.next = 0;
+    cars.push(car);
+  }
+  // passengers (and drivers) are ordinary instanced students sitting on the benches
+  const pax = makeStudentCrowd(nCars * SEATS.length, 'student');
+  scene.add(pax.mesh);
+  for (let i = 0; i < nCars * SEATS.length; i++) {
+    const r = rng(hashStr('pax' + i));
+    const look = randomLook(r, i % SEATS.length === 0 ? false : undefined);
+    if (i % SEATS.length === 0) { look.shirt = '#e7e4da'; look.pants = '#3b3b3b'; look.bag = null; }
+    applyLook(pax, i, look);
+  }
+  const fillSeats = (car, h) => {
+    const busy = h > 7 && h < 22 ? 0.25 + R() * 0.6 : 0.1;
+    car.occ = 1; for (let k = 1; k < SEATS.length; k++) if (R() < busy) car.occ |= 1 << k;
+  };
+
+  /* ---------- buses at the VIT bus stop on Katpadi Road */
+  const busMats = rigMaterials('bus', NO_RIG, FIXED, { rough: 0.5 });
+  const busPose = [];
+  const stopPoi = data.pois.find((p) => p.kind === 'bus_stop') || { x: -428, z: 416 };
+  {
+    let best = null, bd = Infinity;
+    for (const rd of world.roadGrid.query(stopPoi.x, stopPoi.z, 60)) {
+      if (rd.type !== 'primary' && rd.type !== 'secondary') continue;
+      for (let i = 1; i < rd.pts.length; i++) {
+        const a = rd.pts[i - 1], q = rd.pts[i], c = closestOnSeg(stopPoi.x, stopPoi.z, a[0], a[1], q[0], q[1]);
+        if (c[3] < bd) { bd = c[3]; const L = Math.hypot(q[0] - a[0], q[1] - a[1]); best = { c, w: rd.w, dx: (q[0] - a[0]) / L, dz: (q[1] - a[1]) / L }; }
+      }
+    }
+    if (best) {
+      let nxx = -best.dz, nzz = best.dx;
+      if ((stopPoi.x - best.c[0]) * nxx + (stopPoi.z - best.c[1]) * nzz < 0) { nxx = -nxx; nzz = -nzz; }
+      // India keeps left, so a bus pulled over on this kerb has the kerb on its left: left(f) = (fz, -fx) = n
+      const fx = -nzz, fz = nxx;
+      const off = best.w / 2 - 1.4;
+      for (const back of [0, -14.5]) busPose.push([best.c[0] + nxx * off - fx * back, best.c[1] + nzz * off - fz * back, Math.atan2(fx, fz)]);
+    }
+  }
+  const bus = new RigCrowd(busGeo(), busMats, Math.max(1, busPose.length));
+  for (let i = 0; i < busPose.length; i++) {
+    bus.color(i, 0, '#f6f6f3'); bus.color(i, 1, '#1f4aa8');
+    const [x, z, h] = busPose[i]; bus.place(i, x, 0, z, h);
+    for (const t of [-4, 0, 4]) world.addCircleCollider(x + Math.sin(h) * t, z + Math.cos(h) * t, 1.4);
+  }
+  bus.commit(); scene.add(bus.mesh);
+  const busDecalGeo = mergeSimple([
+    decalQuad(5.8, 0.72, [0, 320, 1024, 448], [1.266, 1.0, 0.3], Math.PI / 2),
+    decalQuad(5.8, 0.72, [0, 320, 1024, 448], [-1.266, 1.0, -0.3], -Math.PI / 2),
+    decalQuad(1.9, 0.42, [512, 128, 1024, 256], [0, 2.73, 5.32]),
+    decalQuad(2.2, 0.16, [0, 448, 1024, 512], [0, 2.76, -5.31], Math.PI),
+  ]);
+  const busDecal = new THREE.InstancedMesh(busDecalGeo, decalMat, Math.max(1, busPose.length));
+  busDecal.instanceMatrix.array.set(bus.M.subarray(0, busDecal.instanceMatrix.array.length));
+  busDecal.frustumCulled = false; scene.add(busDecal);
+
+  /* ---------- Katpadi Road & town traffic */
+  const outside = [...data.context.roads, ...data.roads].filter((r) => (r.type === 'primary' || r.type === 'tertiary') && r.pts.length > 1);
+  function chain(start) {
+    const used = new Set([start]);
+    let pts = start.pts.slice();
+    const unit = (a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1; return [dx / L, dz / L]; };
+    for (let guard = 0; guard < 12; guard++) { // forward
+      const e = pts.at(-1), d = unit(pts.at(-2), e);
+      let best = null, bd = 55;
+      for (const r of outside) {
+        if (used.has(r) || (r.name && start.name && r.name !== start.name)) continue;
+        const dd = Math.hypot(r.pts[0][0] - e[0], r.pts[0][1] - e[1]), rd = unit(r.pts[0], r.pts[1]);
+        if (dd < bd && d[0] * rd[0] + d[1] * rd[1] > 0.3) { bd = dd; best = r; }
+      }
+      if (!best) break;
+      used.add(best); pts = pts.concat(best.pts.slice(bd < 0.5 ? 1 : 0));
+    }
+    for (let guard = 0; guard < 12; guard++) { // backward
+      const b = pts[0], d = unit(b, pts[1]);
+      let best = null, bd = 55;
+      for (const r of outside) {
+        if (used.has(r) || (r.name && start.name && r.name !== start.name)) continue;
+        const e = r.pts.at(-1), dd = Math.hypot(e[0] - b[0], e[1] - b[1]), rd = unit(r.pts.at(-2), e);
+        if (dd < bd && d[0] * rd[0] + d[1] * rd[1] > 0.3) { bd = dd; best = r; }
+      }
+      if (!best) break;
+      used.add(best); pts = best.pts.slice(0, bd < 0.5 ? -1 : undefined).concat(pts);
+    }
+    return pts;
+  }
+  const findRoad = (x0, z0, x1, z1) => outside.find((r) => Math.hypot(r.pts[0][0] - x0, r.pts[0][1] - z0) < 3 && Math.hypot(r.pts.at(-1)[0] - x1, r.pts.at(-1)[1] - z1) < 3);
+  const lanesDef = [];
+  const kE = findRoad(-443, 424, 1284, 550), kW = findRoad(1422, 525, -443, 424);
+  if (kE) lanesDef.push({ pts: chain(kE), lanes: [0.4, 2.3], n: 18 });
+  if (kW) lanesDef.push({ pts: chain(kW), lanes: [0.4, 2.3], n: 18 });
+  const kang = outside.find((r) => r.name === 'Kangeyanallur Road');
+  if (kang) { lanesDef.push({ pts: kang.pts, lanes: [1.9], n: 5 }); lanesDef.push({ pts: kang.pts.slice().reverse(), lanes: [1.9], n: 5 }); }
+  for (const [a, b, c, d] of [[329, 613, 658, 1145], [648, 1155, 315, 611]]) { const r = findRoad(a, b, c, d); if (r) lanesDef.push({ pts: r.pts, lanes: [1.2], n: 4 }); }
+  const lanes = [];
+  for (const L of lanesDef) {
+    const mid = resample(chaikin(resample(L.pts, 6), 1), 2);
+    for (const off of L.lanes) lanes.push({ path: new Path(offsetLeft(mid, off)), slow: off > 1.5 || L.lanes.length === 1, n: Math.round((L.n / L.lanes.length) * quality), sP: 0, veh: [] });
+  }
+  const TYPES = {
+    car: { L: 4.0, W: 1.7, H: 1.45, vmax: [9, 13], plates: [[0, 0.45, 2.075, 0, 1], [0, 0.62, -2.075, Math.PI, 1]], yellow: 0.1 },
+    auto: { L: 2.6, W: 1.3, H: 1.8, vmax: [6.5, 8.5], plates: [[0, 0.52, -1.27, Math.PI, 0.8]], yellow: 1 },
+    bike: { L: 1.8, W: 0.6, H: 1.8, vmax: [8, 12], plates: [[0, 0.66, -0.7, Math.PI, 0.55]], yellow: 0 },
+  };
+  const all = [];
+  for (const ln of lanes) for (let k = 0; k < ln.n; k++) {
+    const u = R();
+    const type = ln.slow ? (u < 0.4 ? 'bike' : u < 0.72 ? 'auto' : 'car') : (u < 0.62 ? 'car' : u < 0.85 ? 'bike' : 'auto');
+    const T = TYPES[type];
+    const v = { type, T, ln, s: 0, v: 0, vmax: T.vmax[0] + R() * (T.vmax[1] - T.vmax[0]), x: 0, z: 0, h: 0, idx: 0, plates: [], text: '' };
+    ln.veh.push(v); all.push(v);
+  }
+  const byType = { car: [], auto: [], bike: [] };
+  for (const v of all) { v.idx = byType[v.type].length; byType[v.type].push(v); }
+  const carMats = rigMaterials('tcar', NO_RIG, FIXED, { rough: 0.35, metal: 0.25 });
+  const autoMats = rigMaterials('tauto', NO_RIG, FIXED, { rough: 0.6 });
+  const bikeMats = rigMaterials('tbike', NO_RIG, FIXED, { rough: 0.5 });
+  const meshes = {
+    car: new RigCrowd(carGeo(), carMats, Math.max(1, byType.car.length)),
+    auto: new RigCrowd(autoGeo(), autoMats, Math.max(1, byType.auto.length)),
+    bike: new RigCrowd(bikeGeo(), bikeMats, Math.max(1, byType.bike.length)),
+  };
+  for (const m of Object.values(meshes)) scene.add(m.mesh);
+  const CAR_COLS = ['#f1f1ee', '#f1f1ee', '#f1f1ee', '#b9bdc1', '#b9bdc1', '#6b7076', '#a8221d', '#1d1f22', '#21478c', '#8a7a5e', '#5e1a24'];
+  const SHIRTS = ['#f4f4f0', '#2f4f7f', '#9c2f2f', '#3e6b48', '#1f1f24', '#c9a227', '#7b5ea7', '#e57a44', '#5aa5c8', '#e9d8b4'];
+  const pick = (a) => a[Math.floor(R() * a.length)];
+  for (const v of all) {
+    const m = meshes[v.type], i = v.idx;
+    if (v.type === 'car') m.color(i, 0, pick(CAR_COLS));
+    else if (v.type === 'auto') { m.color(i, 0, pick(SHIRTS)); m.color(i, 1, R() < 0.85 ? '#f2c40f' : '#e9b80c'); m.color(i, 2, R() < 0.8 ? '#1b1b1b' : '#23402c'); }
+    else { m.color(i, 0, pick(SHIRTS)); m.color(i, 1, pick(['#1d1f22', '#a8221d', '#f1f1ee', '#21478c', '#6b7076', '#2e6b3a'])); m.color(i, 2, pick(['#111', '#f1f1ee', '#a8221d', '#21478c', '#e0a400'])); m.color(i, 3, pick(['#1d2433', '#2c3e5c', '#3b3b3b', '#6b5b45'])); }
+  }
+  // number plates: one atlas, one instanced quad mesh
+  const plateList = [];
+  for (const v of all) { v.text = tnPlate(R); v.yellow = R() < v.T.yellow; v.atlasIdx = plateList.length; plateList.push({ text: v.text, yellow: v.yellow }); }
+  const busPlates = busPose.map(() => { plateList.push({ text: tnPlate(R), yellow: true }); return plateList.length - 1; });
+  const plateTex = plateAtlas(plateList.slice(0, PLATE_COLS * PLATE_ROWS));
+  let nPlateQuads = 0;
+  for (const v of all) nPlateQuads += v.T.plates.length;
+  nPlateQuads += busPose.length * 2;
+  const plateGeo = new THREE.PlaneGeometry(0.52, 0.125);
+  const plateUv = new THREE.InstancedBufferAttribute(new Float32Array(nPlateQuads * 2), 2);
+  plateGeo.setAttribute('iUv', plateUv);
+  const plateMat = new THREE.MeshStandardMaterial({ map: plateTex, roughness: 0.5 });
+  plateMat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 iUv;')
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv = uv * vec2(${1 / PLATE_COLS}, ${1 / PLATE_ROWS}) + iUv;\n#endif`);
+  };
+  plateMat.customProgramCacheKey = () => 'tn-plates';
+  const plates = new THREE.InstancedMesh(plateGeo, plateMat, Math.max(1, nPlateQuads));
+  plates.frustumCulled = false; plates.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(plates);
+  const plateCell = (idx) => [(idx % PLATE_COLS) / PLATE_COLS, 1 - (Math.floor(idx / PLATE_COLS) + 1) / PLATE_ROWS];
+  {
+    let q = 0;
+    for (const v of all) for (let k = 0; k < v.T.plates.length; k++) { const c = plateCell(v.atlasIdx % (PLATE_COLS * PLATE_ROWS)); plateUv.setXY(q++, c[0], c[1]); }
+    busPose.forEach((_, i) => { const c = plateCell(busPlates[i] % (PLATE_COLS * PLATE_ROWS)); plateUv.setXY(q++, c[0], c[1]); plateUv.setXY(q++, c[0], c[1]); });
+  }
+  const PM = plates.instanceMatrix.array;
+  function placePlate(q, x, z, h, [ox, oy, oz, rh, sc]) {
+    const c = Math.cos(h), s = Math.sin(h);
+    const px = x + c * ox + s * oz, pz = z - s * ox + c * oz;
+    const cc = Math.cos(h + rh) * sc, ss = Math.sin(h + rh) * sc, o = q * 16;
+    PM[o] = cc; PM[o + 1] = 0; PM[o + 2] = -ss; PM[o + 3] = 0;
+    PM[o + 4] = 0; PM[o + 5] = sc; PM[o + 6] = 0; PM[o + 7] = 0;
+    PM[o + 8] = ss; PM[o + 9] = 0; PM[o + 10] = cc; PM[o + 11] = 0;
+    PM[o + 12] = px; PM[o + 13] = oy; PM[o + 14] = pz; PM[o + 15] = 1;
+  }
+  const busPlateQ0 = nPlateQuads - busPose.length * 2;
+  busPose.forEach(([x, z, h], i) => { placePlate(busPlateQ0 + i * 2, x, z, h, [0, 0.62, 5.39, 0, 1]); placePlate(busPlateQ0 + i * 2 + 1, x, z, h, [0, 0.66, -5.39, Math.PI, 1]); });
+
+  /* ---------- plate tags + CSS */
+  const css = document.createElement('style');
+  css.textContent = `.tag.plate{border-top:0;border:2px solid #111;background:#fbfbf6;color:#111;font-family:var(--mono,ui-monospace,monospace);font-size:11px;font-weight:700;letter-spacing:.06em;padding:1px 7px;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.tag.plate.y{background:#f6cd2a}`;
+  document.head.appendChild(css);
+  const tagsEl = document.getElementById('tags');
+  const plateTags = Array.from({ length: 3 }, () => { const el = document.createElement('div'); el.className = 'tag plate'; el.style.display = 'none'; tagsEl?.appendChild(el); return { el, who: null }; });
+  const busTagObjs = busPose.map(([x, z, h], i) => ({ x, z, h, text: plateList[busPlates[i]].text, yellow: true, T: { H: 3.1 } }));
+
+  /* ---------- riding */
+  let ride = null;
+  const freeWorld = Object.create(world);
+  freeWorld.collide = (x, z) => [x, z];
+  const origUpdate = player.update.bind(player);
+  const origTeleport = player.teleport.bind(player);
+  player.teleport = (...a) => { if (ride) { ride = null; ui.vitRiding = false; restoreLegs(); } return origTeleport(...a); };
+  const seatPos = (car, k, out) => {
+    const [sx, sz] = SEATS[k], c = Math.cos(car.h), s = Math.sin(car.h);
+    out[0] = car.x + c * sx + s * sz; out[1] = car.z - s * sx + c * sz;
+    return out;
+  };
+  let legSave = null;
+  function seatAvatar() {
+    const av = player.avatar, u = av.userData, car = ride.car;
+    seatPos(car, ride.seat, tmp2);
+    player.pos.set(tmp2[0], 0, tmp2[1]);
+    av.position.set(tmp2[0], 0.66 - 0.92, tmp2[1]);
+    av.rotation.y = car.h + SEATS[ride.seat][2];
+    if (legSave?.av !== av) {
+      legSave = { av, parts: [u.ll, u.rl].map((hp) => hp.children.map((m) => [m, m.position.clone(), m.rotation.clone()])) };
+    }
+    for (const hp of [u.ll, u.rl]) {
+      hp.rotation.x = -1.5;
+      const [, shin, shoe] = hp.children;
+      if (shin) { shin.position.set(0, -0.43, -0.2); shin.rotation.set(Math.PI / 2, 0, 0); }
+      if (shoe) { shoe.position.set(0, -0.46, -0.43); shoe.rotation.set(Math.PI / 2, 0, 0); }
+    }
+    u.la.rotation.x = u.ra.rotation.x = -0.55; u.torso.rotation.x = 0; u.hips.position.y = 0.92;
+  }
+  function restoreLegs() {
+    if (!legSave) return;
+    for (const list of legSave.parts) for (const [m, p, r] of list) { m.position.copy(p); m.rotation.copy(r); }
+    legSave = null;
+  }
+  player.update = (dt) => {
+    if (!ride) return origUpdate(dt);
+    if (player.mode === 'cycle') player.toggleCycle();
+    seatPos(ride.car, ride.seat, tmp2);
+    player.pos.set(tmp2[0], 0, tmp2[1]);
+    const w = player.world, fr = player.frozen;
+    player.world = freeWorld; player.frozen = true;
+    origUpdate(dt);
+    player.world = w; player.frozen = fr;
+    player.heading = ride.car.h + SEATS[ride.seat][2];
+    seatAvatar();
+  };
+  function hopOn(car) {
+    let seat = [3, 2, 4, 6, 5, 7, 1].find((k) => !(car.occ & (1 << k)));
+    if (seat == null) { seat = 3; car.occ &= ~(1 << 3); }
+    ride = { car, seat };
+    ui.vitRiding = true;
+    player.yaw = car.h; player.pitch = Math.max(player.pitch, 0.3);
+    const st = car.rt.stops[car.next] || car.rt.stops[0];
+    ui.toast('Battery car', `${car.rt.def.name} · next stop ${st.name}. Press E to hop off.`);
+  }
+  function hopOff() {
+    const car = ride.car;
+    const lx = Math.cos(car.h), lz = -Math.sin(car.h); // left of travel
+    const [x, z] = world.collide(car.x + lx * 1.7, car.z + lz * 1.7, 0.4);
+    ride = null; ui.vitRiding = false;
+    restoreLegs();
+    player.pos.set(x, 0, z);
+    ui.toast('Hopped off', world.whereAmI(x, z));
+  }
+  let hopTarget = null;
+  const prevPrompt = ui.promptOverride, prevInteract = ui.interactOverride;
+  ui.promptOverride = () => {
+    if (ui.state === 'play') {
+      if (ride) { const st = ride.car.rt.stops[ride.car.next]; return `<kbd>E</kbd>Hop off · next stop: ${st ? st.name : '—'}`; }
+      if (hopTarget) { const st = hopTarget.rt.stops[hopTarget.next]; return `<kbd>E</kbd>Hop on the battery car → ${st ? st.name : ''}`; }
+    }
+    return prevPrompt?.() ?? null;
+  };
+  ui.interactOverride = () => {
+    if (ui.state === 'play') {
+      if (ride) { hopOff(); return true; }
+      if (hopTarget) { hopOn(hopTarget); return true; }
+    }
+    return prevInteract?.() || false;
+  };
+  const prevMini = ui.minimapExtra;
+  ui.minimapExtra = (x, p, s) => {
+    prevMini?.(x, p, s);
+    x.save();
+    x.fillStyle = '#18a058'; x.strokeStyle = '#fff'; x.lineWidth = 1.5;
+    for (const c of cars) { const a = (c.x - p.x) * s, b = (c.z - p.z) * s; if (Math.abs(a) > 110 || Math.abs(b) > 110) continue; x.beginPath(); x.arc(a, b, 3.6, 0, 7); x.fill(); x.stroke(); }
+    x.restore();
+  };
+
+  /* ---------- per-frame */
+  const BC_VMAX = 4.6;
+  const v3 = new THREE.Vector3();
+  let frame = 0, lastFill = -1;
+  function stopForPlayer(x, z, h, v, halfW, front) {
+    if (ride) return Infinity;
+    const p = player.pos, fx = Math.sin(h), fz = Math.cos(h);
+    const dx = p.x - x, dz = p.z - z;
+    const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx);
+    if (ahead > -front && ahead < front + 4 + v * 1.6 && side < halfW + 0.9) return Math.max(0, ahead - front - 1.6);
+    return Infinity;
+  }
+  function pushPlayer(x, z, h, halfL, halfW) {
+    if (ride) return;
+    const p = player.pos, fx = Math.sin(h), fz = Math.cos(h);
+    const dx = p.x - x, dz = p.z - z;
+    const a = dx * fx + dz * fz, b = dx * fz - dz * fx;
+    const m = 0.35;
+    if (Math.abs(a) < halfL + m && Math.abs(b) < halfW + m) {
+      const pa = halfL + m - Math.abs(a), pb = halfW + m - Math.abs(b);
+      if (pb < pa) { const nb = Math.sign(b || 1) * (halfW + m); p.x = x + fx * a + fz * nb; p.z = z + fz * a - fx * nb; }
+      else { const na = Math.sign(a || 1) * (halfL + m); p.x = x + fx * na + fz * b; p.z = z + fz * na - fx * b; }
+    }
+  }
+  function update(dt, f) {
+    frame++;
+    const h = f.hours ?? 12;
+    for (const m of [bcMats, busMats, carMats, autoMats, bikeMats]) m.uniforms.uNight.value = f.night;
+    pax.mats.uniforms.uGlow.value = f.night * 0.07;
+    const p = player.pos;
+    const play = ui.state === 'play';
+    if (lastFill < 0 || Math.abs(h - lastFill) > 2) { for (const c of cars) fillSeats(c, h); lastFill = h; }
+
+    // battery cars
+    for (const rt of routes) {
+      const list = cars.filter((c) => c.rt === rt).sort((a, b) => a.s - b.s);
+      for (let k = 0; k < list.length; k++) {
+        const car = list[k], T = rt.path.L;
+        let vT = BC_VMAX;
+        const st = rt.stops[car.next];
+        if (car.dwell > 0) {
+          car.dwell -= dt; vT = 0;
+          if (car.dwell <= 0) { car.next = (car.next + 1) % rt.stops.length; }
+        } else if (st) {
+          const ds = (((st.s - car.s) % T) + T) % T;
+          if (ds < 0.3 || ds > T - 3) {
+            car.dwell = 7 + R() * 4; vT = 0;
+            if (ride?.car === car) ui.toast('Battery car', `${st.name}. Press E to hop off.`);
+            else if (R() < 0.6) fillSeats(car, h);
+          } else vT = Math.min(vT, Math.sqrt(2 * 1.1 * ds) + 0.15);
+        }
+        if (list.length > 1) {
+          const ahead = list[(k + 1) % list.length];
+          const gap = (((ahead.s - car.s) % T) + T) % T;
+          vT = Math.min(vT, Math.sqrt(2 * 2 * Math.max(0, gap - 7)));
+        }
+        const dp = stopForPlayer(car.x, car.z, car.h, car.v, 0.7, 1.85);
+        if (dp < Infinity) vT = Math.min(vT, Math.sqrt(2 * 3 * dp));
+        if (car.v < vT) car.v = Math.min(vT, car.v + 1.3 * dt); else car.v = Math.max(vT, car.v - 5 * dt);
+        if (car.v < 0.02 && vT === 0) car.v = 0;
+        car.s = (car.s + car.v * dt) % T;
+        rt.path.at(car.s + 1.3, tmp); const ax = tmp[0], az = tmp[1];
+        rt.path.at(car.s - 1.3, tmp); const bx = tmp[0], bz = tmp[1];
+        car.x = (ax + bx) / 2; car.z = (az + bz) / 2; car.h = Math.atan2(ax - bx, az - bz);
+        bc.place(car.i, car.x, 0, car.z, car.h);
+        if (play) pushPlayer(car.x, car.z, car.h, 1.85, 0.72);
+        // passengers
+        for (let sI = 0; sI < SEATS.length; sI++) {
+          const pi = car.i * SEATS.length + sI;
+          if (!(car.occ & (1 << sI)) || (ride?.car === car && ride.seat === sI)) { pax.hide(pi); continue; }
+          seatPos(car, sI, tmp2);
+          pax.place(pi, tmp2[0], SEAT_Y, tmp2[1], car.h + SEATS[sI][2]);
+          pax.pose(pi, frame * 0.02 + sI, 0, 2);
+        }
+      }
+    }
+    bc.commit(); pax.commit();
+    bcDecal.instanceMatrix.array.set(bc.M); bcDecal.instanceMatrix.needsUpdate = true;
+    if (ride) seatAvatar();
+
+    // outside traffic: a treadmill window of ±380 m around the player along each lane
+    let q = 0;
+    for (const ln of lanes) {
+      const P = ln.path;
+      if (frame % 30 === 1 || frame < 3) {
+        const sP = P.nearest(p.x, p.z)[0];
+        if (Math.abs(sP - ln.sP) > 300) ln.init = false;
+        ln.sP = sP;
+      }
+      const lo = Math.max(0, ln.sP - 330), hi = Math.min(P.L, ln.sP + 330);
+      const vs = ln.veh;
+      if (!ln.init) { ln.init = true; vs.forEach((v, k) => { v.s = lo + ((hi - lo) * (k + R() * 0.6)) / vs.length; v.v = v.vmax * 0.8; }); }
+      vs.sort((a, b) => a.s - b.s);
+      for (let k = 0; k < vs.length; k++) {
+        const v = vs[k], T = v.T;
+        let vT = v.vmax * (f.night > 0.5 ? 0.85 : 1);
+        const ahead = vs[k + 1];
+        if (ahead) vT = Math.min(vT, Math.max(0, (ahead.s - v.s - ahead.T.L / 2 - T.L / 2 - 2.5) * 0.9));
+        const dp = stopForPlayer(v.x, v.z, v.h, v.v, T.W / 2, T.L / 2);
+        if (dp < Infinity) vT = Math.min(vT, Math.sqrt(2 * 5 * dp));
+        if (v.v < vT) v.v = Math.min(vT, v.v + 2.2 * dt); else v.v = Math.max(vT, v.v - 7 * dt);
+        v.s += v.v * dt;
+        if (v.s > hi || v.s < lo - 250) {
+          // re-enter at the back of the window, behind everyone else
+          v.s = Math.min(lo + R() * 10, vs[0] === v ? Infinity : vs[0].s - 14 - R() * 30); v.v = v.vmax * 0.8;
+        }
+        P.at(v.s + T.L * 0.35, tmp); const ax = tmp[0], az = tmp[1];
+        P.at(v.s - T.L * 0.35, tmp); const bx = tmp[0], bz = tmp[1];
+        v.x = (ax + bx) / 2; v.z = (az + bz) / 2; v.h = Math.atan2(ax - bx, az - bz);
+        v.hidden = v.s < 0;
+        if (v.hidden) meshes[v.type].hide(v.idx); else meshes[v.type].place(v.idx, v.x, 0, v.z, v.h);
+        if (play) pushPlayer(v.x, v.z, v.h, T.L / 2, T.W / 2);
+      }
+    }
+    for (const v of all) for (const pl of v.T.plates) { if (v.hidden) PM.fill(0, q * 16, q++ * 16 + 16); else placePlate(q++, v.x, v.z, v.h, pl); }
+    plates.instanceMatrix.needsUpdate = true;
+    for (const m of Object.values(meshes)) m.commit();
+
+    // hop-on target
+    hopTarget = null;
+    if (play && !ride) {
+      let bd = 4.2;
+      for (const c of cars) { const d = Math.hypot(c.x - p.x, c.z - p.z); if (d < bd && c.v < 0.25) { bd = d; hopTarget = c; } }
+    }
+
+    // plate tags for vehicles right next to you
+    if (frame % 2 === 0) {
+      const near = [];
+      if (play) {
+        for (const v of all) { if (v.hidden) continue; const d = Math.hypot(v.x - p.x, v.z - p.z); if (d < 11) near.push([d, v]); }
+        for (const b of busTagObjs) { const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < 13) near.push([d, b]); }
+      }
+      near.sort((a, b) => a[0] - b[0]);
+      camera.updateMatrixWorld();
+      for (let k = 0; k < plateTags.length; k++) {
+        const tg = plateTags[k], it = near[k];
+        if (!it) { tg.el.style.display = 'none'; tg.who = null; continue; }
+        const v = it[1];
+        if (tg.who !== v) { tg.who = v; tg.el.textContent = v.text; tg.el.className = 'tag plate' + (v.yellow ? ' y' : ''); }
+        v3.set(v.x, (v.T.H || 1.5) + 0.45, v.z).project(camera);
+        if (v3.z > 1 || Math.abs(v3.x) > 1.05 || Math.abs(v3.y) > 1.05) { tg.el.style.display = 'none'; continue; }
+        tg.el.style.display = '';
+        tg.el.style.left = ((v3.x + 1) * 0.5 * innerWidth).toFixed(1) + 'px';
+        tg.el.style.top = ((1 - v3.y) * 0.5 * innerHeight).toFixed(1) + 'px';
+      }
+    }
+  }
+  for (const m of [bc.mesh, bcDecal, pax.mesh, bus.mesh, busDecal, plates, ...Object.values(meshes).map((x) => x.mesh)]) m.userData.layer = 'vehicles';
+  const api = { update, cars, routes, all, hopOn, hopOff, get riding() { return !!ride; } };
+  window.__vitVehicles = api; // debugging / screenshots
+  return api;
+}
+
+// merge plain (position/normal/uv) geometries without the rig attributes
+function mergeSimple(list) {
+  let n = 0;
+  const geos = list.map((g) => (g.index ? g.toNonIndexed() : g));
+  for (const g of geos) n += g.attributes.position.count;
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+  let o = 0;
+  for (const g of geos) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); uv.set(g.attributes.uv.array, o * 2); o += g.attributes.position.count; }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return out;
+}

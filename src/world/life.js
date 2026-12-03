@@ -49,7 +49,7 @@ export const rigMerge = (parts) => mergeGeometries(parts, false);
  * Colour slots 0–4 come from per-instance colours, 5+ from `fixed`; slots ≥ 12 glow at night (lamps).
  */
 export function rigMaterials(key, rig, fixed = ['#000'], { rough = 0.85, metal = 0 } = {}) {
-  const uniforms = { uFixed: { value: fixed.map((c) => new THREE.Color(c)) }, uNight: { value: 0 } };
+  const uniforms = { uFixed: { value: fixed.map((c) => new THREE.Color(c)) }, uNight: { value: 0 }, uGlow: { value: 0 } };
   const head = RIG_HEAD.replace('NFIX', String(Math.max(1, fixed.length))) + rig;
   const mat = new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal });
   mat.onBeforeCompile = (s) => {
@@ -59,9 +59,9 @@ export function rigMaterials(key, rig, fixed = ['#000'], { rough = 0.85, metal =
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 rigPos = position; rigApply(rigPos, objectNormal); if (optOn() < 0.5) rigPos = vec3(0., -60., 0.);')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = rigPos; vCol = rigCol(); vLamp = aRig.x > 11.5 ? 1. : 0.;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCol; varying float vLamp; uniform float uNight;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vCol; varying float vLamp; uniform float uNight; uniform float uGlow;')
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vCol;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vCol * vLamp * (0.08 + uNight * 2.2);');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vCol * (vLamp * (0.08 + uNight * 2.2) + uGlow);');
   };
   mat.customProgramCacheKey = () => 'rig-' + key;
   const depth = new THREE.MeshDepthMaterial();
@@ -146,28 +146,28 @@ function buildStudentGeo() {
   const P = [];
   const cap = (r, l, cs = 3, rs = 7) => new THREE.CapsuleGeometry(r, l, cs, rs);
   // torso, kurti, head
-  P.push(rigPart(cap(0.19, 0.38, 3, 9), 1, 0, 0, { at: [0, 1.24, 0], scale: [1, 1, 0.72] }));
+  P.push(rigPart(cap(0.19, 0.38, 2, 8), 1, 0, 0, { at: [0, 1.24, 0], scale: [1, 1, 0.72] }));
   P.push(rigPart(new THREE.CylinderGeometry(0.2, 0.26, 0.34, 9), 1, 0, 1, { at: [0, 0.93, 0], scale: [1, 1, 0.75] }));
   P.push(rigPart(new THREE.CylinderGeometry(0.055, 0.06, 0.1, 6), 0, 0, 0, { at: [0, 1.64, 0] }));
-  P.push(rigPart(new THREE.SphereGeometry(0.115, 10, 8), 0, 0, 0, { at: [0, 1.77, 0], scale: [0.92, 1.08, 1] }));
-  P.push(rigPart(new THREE.SphereGeometry(0.123, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.56), 3, 0, 0, { at: [0, 1.79, -0.008], scale: [0.95, 1.05, 1.05] }));
+  P.push(rigPart(new THREE.SphereGeometry(0.115, 9, 7), 0, 0, 0, { at: [0, 1.77, 0], scale: [0.92, 1.08, 1] }));
+  P.push(rigPart(new THREE.SphereGeometry(0.123, 9, 5, 0, Math.PI * 2, 0, Math.PI * 0.56), 3, 0, 0, { at: [0, 1.79, -0.008], scale: [0.95, 1.05, 1.05] }));
   P.push(rigPart(cap(0.06, 0.22, 2, 6), 3, 0, 2, { at: [0, 1.66, -0.11] }));
-  P.push(rigPart(new THREE.TorusGeometry(0.075, 0.009, 3, 10), 8, 0, 3, { at: [0, 1.78, 0.103], scale: [1.2, 0.5, 1] }));
+  P.push(rigPart(new THREE.TorusGeometry(0.075, 0.009, 3, 8), 8, 0, 3, { at: [0, 1.78, 0.103], scale: [1.2, 0.5, 1] }));
   // arms
   for (const s of [-1, 1]) {
     const limb = s < 0 ? 5 : 6;
-    P.push(rigPart(cap(0.055, 0.26, 2, 6), 1, limb, 0, { at: [s * 0.25, 1.31, 0] }));
-    P.push(rigPart(cap(0.045, 0.24, 2, 6), 0, limb, 0, { at: [s * 0.25, 1.05, 0.01] }));
+    P.push(rigPart(cap(0.055, 0.26, 2, 5), 1, limb, 0, { at: [s * 0.25, 1.31, 0] }));
+    P.push(rigPart(cap(0.045, 0.24, 2, 5), 0, limb, 0, { at: [s * 0.25, 1.05, 0.01] }));
   }
   // legs
   for (const s of [-1, 1]) {
-    P.push(rigPart(cap(0.075, 0.36, 2, 6), 2, s < 0 ? 1 : 2, 0, { at: [s * 0.1, 0.7, 0] }));
-    P.push(rigPart(cap(0.06, 0.36, 2, 6), 2, s < 0 ? 3 : 4, 0, { at: [s * 0.1, 0.3, 0] }));
+    P.push(rigPart(cap(0.075, 0.36, 2, 5), 2, s < 0 ? 1 : 2, 0, { at: [s * 0.1, 0.7, 0] }));
+    P.push(rigPart(cap(0.06, 0.36, 2, 5), 2, s < 0 ? 3 : 4, 0, { at: [s * 0.1, 0.3, 0] }));
     P.push(rigPart(new THREE.BoxGeometry(0.1, 0.07, 0.24), 5, s < 0 ? 3 : 4, 0, { at: [s * 0.1, 0.04, 0.04] }));
   }
   // backpack, lanyard + ID card
   P.push(rigPart(new THREE.BoxGeometry(0.3, 0.38, 0.14), 4, 0, 4, { at: [0, 1.28, -0.2] }));
-  P.push(rigPart(new THREE.TorusGeometry(0.13, 0.009, 3, 10, Math.PI), 7, 0, 0, { at: [0, 1.48, 0.1], rot: [0.35, 0, Math.PI] }));
+  P.push(rigPart(new THREE.TorusGeometry(0.13, 0.009, 3, 6, Math.PI), 7, 0, 0, { at: [0, 1.48, 0.1], rot: [0.35, 0, Math.PI] }));
   P.push(rigPart(new THREE.BoxGeometry(0.085, 0.115, 0.008), 6, 0, 0, { at: [0, 1.28, 0.145] }));
   P.push(rigPart(new THREE.BoxGeometry(0.086, 0.025, 0.01), 7, 0, 0, { at: [0, 1.325, 0.146] }));
   P.push(rigPart(new THREE.BoxGeometry(0.086, 0.012, 0.01), 9, 0, 0, { at: [0, 1.227, 0.146] }));
@@ -218,7 +218,7 @@ const HI = [
 
 /* ---------- where people hang out, by time of day: [name, x, z, radius, day, evening, night] */
 const HOT = [
-  ['TT', -74, 175, 70, 1, 0.35, 0.04], ['TT food court', -130, 205, 35, 0.6, 0.5, 0.1], ['SJT', 396, 128, 70, 1, 0.3, 0.03],
+  ['TT', -74, 175, 70, 1, 0.6, 0.04], ['TT food court', -130, 205, 35, 0.6, 0.8, 0.1], ['SJT', 396, 128, 70, 1, 0.45, 0.03],
   ['MB', -468, 335, 55, 0.7, 0.15, 0.02], ['SMV', -267, 348, 45, 0.6, 0.15, 0.02], ['Library', -363, 250, 40, 0.45, 0.35, 0.03],
   ['Foodys', -202, 345, 40, 0.55, 0.8, 0.25], ['Greenos', -192, 275, 30, 0.3, 0.45, 0.05], ['PRP', 640, 110, 70, 0.55, 0.15, 0.02],
   ['GDN', -572, 250, 45, 0.4, 0.1, 0.01], ['Main Gate', -463, 365, 45, 0.3, 0.35, 0.08], ['MH west', -230, -80, 90, 0.12, 0.9, 0.55],
@@ -476,7 +476,8 @@ export default async function life(ctx) {
 
   /* ---------- dogs */
   const dogN = quality < 0.8 ? 8 : 12;
-  const dogs = new RigCrowd(buildDogGeo(), rigMaterials('dog', DOG_RIG, ['#151210']), dogN);
+  const dogMats = rigMaterials('dog', DOG_RIG, ['#151210']);
+  const dogs = new RigCrowd(buildDogGeo(), dogMats, dogN);
   scene.add(dogs.mesh);
   const DOG_ANCHORS = [[-202, 352], [-100, 185], [-440, 372], [382, 150], [-200, -60], [300, -115], [-380, 255], [-192, 285], [630, 125], [-560, 262], [-128, 222], [-180, 385]];
   const COATS = [['#b07a45', '#e8d3b0'], ['#c8955a', '#f1e3c8'], ['#2a2420', '#3d3530'], ['#8a5a32', '#d9c2a0'], ['#e9e2d4', '#c79a6b'], ['#5a3d2a', '#b58a5f'], ['#d4a76a', '#f3e6cc']];
@@ -527,7 +528,7 @@ export default async function life(ctx) {
     crows.color(i, 0, '#1c1c20'); crows.color(i, 1, '#55555c');
     CB.push(c);
   }
-  const egretN = 8;
+  const egretN = 5; // landmarks.js also puts a few egrets and ducks on the lake
   const egrets = new RigCrowd(buildEgretGeo(), rigMaterials('egret', birdRig('0.66', '0., 0.66, 0.12'), ['#1d1d1d', '#e8b923']), egretN, { shadow: false });
   scene.add(egrets.mesh);
   const EB = [];
@@ -577,7 +578,7 @@ export default async function life(ctx) {
     if (play) for (const st of S) {
       if (!st.on) continue;
       const d = (st.x - p.x) ** 2 + (st.z - p.z) ** 2;
-      if (d < 14 * 14) near.push([d, st]);
+      if (d < 14 * 14 && (st.x - camera.position.x) ** 2 + (st.z - camera.position.z) ** 2 < 32 * 32) near.push([d, st]);
     }
     near.sort((a, b) => a[0] - b[0]);
     for (let k = 0; k < TAGN; k++) {
@@ -585,22 +586,34 @@ export default async function life(ctx) {
       if (!it) { if (T.who !== -2) { T.el.style.display = 'none'; T.who = -2; } continue; }
       const st = it[1];
       const hy = st.pose === 1 ? 1.35 : 2.12;
-      if (T.who !== st.i) { T.who = st.i; setTag(T.el, st.reg, st.name); T.chk = 0; }
+      if (T.who !== st.i) { T.who = st.i; setTag(T.el, st.reg, st.name); T.chk = 0; T.w = 0; }
       if (T.chk-- <= 0) { T.occ = occluded(st.x, hy, st.z); T.chk = 6; }
       const s = T.occ ? null : project(st.x, hy, st.z);
       if (!s) { T.el.style.display = 'none'; continue; }
       T.el.style.display = '';
-      T.el.style.left = s[0].toFixed(1) + 'px'; T.el.style.top = s[1].toFixed(1) + 'px';
+      placed.push([T, s[0], s[1]]);
       T.el.style.opacity = String(Math.min(1, (14 - Math.sqrt(it[0])) / 3));
     }
     // the player's own ID tag
     const key = regOf(me) + '|' + (me.name || '');
-    if (key !== selfTag.key) { selfTag.key = key; setTag(selfTag.el, regOf(me), me.name || 'You'); }
+    if (key !== selfTag.key) { selfTag.key = key; setTag(selfTag.el, regOf(me), me.name || 'You'); selfTag.w = 0; }
     const ay = player.avatar?.position.y ?? 0;
-    const s = play && !ui.vitRiding ? project(p.x, ay + 2.15, p.z) : play ? project(p.x, ay + 1.75, p.z) : null;
+    const s = play ? project(p.x, ay + 2.15, p.z) : null;
     if (!s) selfTag.el.style.display = 'none';
-    else { selfTag.el.style.display = ''; selfTag.el.style.left = s[0].toFixed(1) + 'px'; selfTag.el.style.top = s[1].toFixed(1) + 'px'; }
+    else { selfTag.el.style.display = ''; placed.unshift([selfTag, s[0], s[1]]); }
+    // nudge overlapping labels apart (nearest keeps its spot), then write positions
+    for (let a = 0; a < placed.length; a++) {
+      const A = placed[a];
+      A[3] = A[0].w ||= A[0].el.offsetWidth || 120;
+      for (let b = 0; b < a; b++) {
+        const B = placed[b];
+        if (Math.abs(A[1] - B[1]) < (A[3] + B[3]) / 2 + 4 && Math.abs(A[2] - B[2]) < 21) A[2] = B[2] - 21;
+      }
+    }
+    for (const [T, x, y] of placed) { T.el.style.left = x.toFixed(1) + 'px'; T.el.style.top = y.toFixed(1) + 'px'; }
+    placed.length = 0;
   }
+  const placed = [];
 
   /* ---------- say hi / pet a dog (E) */
   let hiTarget = null;
@@ -651,6 +664,9 @@ export default async function life(ctx) {
     }
     const p = player.pos;
     const play = ui.state === 'play';
+    // a touch of self-light after dark keeps people readable in the low-poly night
+    crowd.mats.uniforms.uGlow.value = f.night * 0.07;
+    dogMats.uniforms.uGlow.value = f.night * 0.07;
     // keep a share of walkers around the player so wherever you are, the campus is alive
     recycleT -= dt;
     if (recycleT <= 0 && play) {
@@ -770,5 +786,8 @@ export default async function life(ctx) {
     updateTags(play);
   }
 
-  return { update, students: S, crowd };
+  for (const m of [crowd.mesh, dogs.mesh, crows.mesh, egrets.mesh]) m.userData.layer = 'life';
+  const api = { update, students: S, crowd, dogs: D };
+  window.__vitLife = api; // debugging / screenshots
+  return api;
 }

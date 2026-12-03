@@ -273,7 +273,7 @@ function lampProto() {
 }
 function bikeProto(col, basket) {
   const P = (x, y, z) => [x, y, z];
-  const wheel = (z) => paint(new THREE.TorusGeometry(0.33, 0.026, 3, 12).applyMatrix4(M(0, 0.35, z, Math.PI / 2)), '#151515');
+  const wheel = (z) => paint(new THREE.TorusGeometry(0.33, 0.026, 3, 10).applyMatrix4(M(0, 0.35, z, Math.PI / 2)), '#151515');
   const parts = [wheel(0.52), wheel(-0.52),
     bar(P(0, 0.35, -0.52), P(0, 0.84, -0.14), 0.02, col), bar(P(0, 0.84, -0.14), P(0, 0.38, -0.02), 0.022, col), bar(P(0, 0.38, -0.02), P(0, 0.35, -0.52), 0.018, col),
     bar(P(0, 0.84, -0.14), P(0, 0.88, 0.38), 0.022, col), bar(P(0, 0.38, -0.02), P(0, 0.82, 0.4), 0.024, col), bar(P(0, 0.9, 0.38), P(0, 0.35, 0.52), 0.02, col),
@@ -285,7 +285,7 @@ function bikeProto(col, basket) {
 }
 function scooterProto(col) {
   return merge([
-    C(0.24, 0.24, 0.11, 10, '#181818', 0, 0.24, 0.62, 0, 0, Math.PI / 2), C(0.24, 0.24, 0.11, 10, '#181818', 0, 0.24, -0.6, 0, 0, Math.PI / 2),
+    C(0.24, 0.24, 0.11, 7, '#181818', 0, 0.24, 0.62, 0, 0, Math.PI / 2), C(0.24, 0.24, 0.11, 7, '#181818', 0, 0.24, -0.6, 0, 0, Math.PI / 2),
     B(0.42, 0.42, 0.82, col, 0, 0.58, -0.34), B(0.32, 0.1, 0.5, '#2a2a2a', 0, 0.33, 0.18), B(0.42, 0.78, 0.16, col, 0, 0.68, 0.5, 0, -0.18),
     B(0.34, 0.1, 0.72, '#1c1c1c', 0, 0.84, -0.3), B(0.1, 0.32, 0.1, col, 0, 1.0, 0.6), B(0.66, 0.05, 0.06, '#2d2d2d', 0, 1.12, 0.6),
     B(0.16, 0.1, 0.05, '#f2efe2', 0, 1.04, 0.66), B(0.18, 0.06, 0.04, '#c0231d', 0, 0.76, -0.76), B(0.3, 0.06, 0.4, '#bbb', 0, 0.86, -0.75),
@@ -293,10 +293,10 @@ function scooterProto(col) {
 }
 function motorbikeProto(col) {
   return merge([
-    C(0.31, 0.31, 0.1, 10, '#151515', 0, 0.31, 0.7, 0, 0, Math.PI / 2), C(0.31, 0.31, 0.12, 10, '#151515', 0, 0.31, -0.68, 0, 0, Math.PI / 2),
+    C(0.31, 0.31, 0.1, 7, '#151515', 0, 0.31, 0.7, 0, 0, Math.PI / 2), C(0.31, 0.31, 0.12, 7, '#151515', 0, 0.31, -0.68, 0, 0, Math.PI / 2),
     B(0.3, 0.32, 0.46, '#4a4d52', 0, 0.48, 0.02), B(0.34, 0.24, 0.52, col, 0, 0.86, 0.2), B(0.3, 0.1, 0.62, '#181818', 0, 0.86, -0.32),
     B(0.2, 0.12, 0.42, col, 0, 0.8, -0.72), bar([0.1, 0.32, 0.7], [0.1, 1.0, 0.5], 0.025, '#999'), bar([-0.1, 0.32, 0.7], [-0.1, 1.0, 0.5], 0.025, '#999'),
-    B(0.72, 0.04, 0.04, '#222', 0, 1.06, 0.46), C(0.09, 0.09, 0.08, 10, '#eeeadc', 0, 0.96, 0.6, 0, Math.PI / 2),
+    B(0.72, 0.04, 0.04, '#222', 0, 1.06, 0.46), B(0.16, 0.14, 0.08, '#eeeadc', 0, 0.96, 0.6),
     C(0.045, 0.05, 0.62, 6, '#a9a9a9', 0.19, 0.4, -0.32, 0, Math.PI / 2 - 0.15), B(0.14, 0.05, 0.04, '#c0231d', 0, 0.82, -0.94),
   ]);
 }
@@ -325,9 +325,8 @@ function carProto(kind, col) {
     B(W * 0.45, 0.14, 0.03, '#1d1d1d', 0, by + 0.05, L / 2 + 0.005),
     B(0.32, 0.12, 0.04, '#f4f0dc', W / 2 - 0.3, by + 0.12, L / 2), B(0.32, 0.12, 0.04, '#f4f0dc', -W / 2 + 0.3, by + 0.12, L / 2),
     B(0.3, 0.13, 0.04, '#b3201b', W / 2 - 0.26, by + 0.12, -L / 2), B(0.3, 0.13, 0.04, '#b3201b', -W / 2 + 0.26, by + 0.12, -L / 2),
-    B(0.12, 0.1, 0.06, col, W / 2 + 0.05, top + 0.1, L * cz + cabL / 2 - 0.1), B(0.12, 0.1, 0.06, col, -W / 2 - 0.05, top + 0.1, L * cz + cabL / 2 - 0.1),
   ];
-  for (const sx of [-1, 1]) for (const sz2 of [-1, 1]) parts.push(C(0.31, 0.31, 0.2, 10, '#151515', sx * (W / 2 - 0.07), 0.31, sz2 * (L / 2 - 0.78), 0, 0, Math.PI / 2), C(0.17, 0.17, 0.21, 8, '#a8adb2', sx * (W / 2 - 0.065), 0.31, sz2 * (L / 2 - 0.78), 0, 0, Math.PI / 2));
+  for (const sx of [-1, 1]) for (const sz2 of [-1, 1]) parts.push(C(0.31, 0.31, 0.2, 8, '#151515', sx * (W / 2 - 0.07), 0.31, sz2 * (L / 2 - 0.78), 0, 0, Math.PI / 2), B(0.02, 0.26, 0.26, '#a8adb2', sx * (W / 2 + 0.035), 0.31, sz2 * (L / 2 - 0.78), Math.PI / 4 * 0, Math.PI / 4));
   return merge(parts);
 }
 function benchProto(v) {
@@ -388,13 +387,13 @@ export default async function props(ctx) {
   const count = (k, n = 1, x, z) => { stats[k] = (stats[k] || 0) + n; if (x != null) (where[k] ||= []).push([Math.round(x), Math.round(z)]); };
 
   // ---- buckets
-  const CELL = 400;
-  const solid = new Map(); // cell → geos
+  const CELL = { n: 160, f: 400 };
+  const solid = new Map(); // 'n|ix,iz' (small things, hidden when far) or 'f|ix,iz' (lamps, booths, hoardings) → geos
   const glowGeos = [], zebraGeos = [], poolGeos = [], glowPts = [];
   const sign = new Atlas(2048), plates = new Atlas(2048);
-  const put = (proto, m) => {
-    const g = proto.clone().applyMatrix4(m);
-    const key = Math.floor(m.elements[12] / CELL) + ',' + Math.floor(m.elements[14] / CELL);
+  const put = (proto, m, far = false) => {
+    const g = proto.clone().applyMatrix4(m), k = far ? 'f' : 'n';
+    const key = k + '|' + Math.floor(m.elements[12] / CELL[k]) + ',' + Math.floor(m.elements[14] / CELL[k]);
     if (!solid.has(key)) solid.set(key, []);
     solid.get(key).push(g);
   };
@@ -460,21 +459,20 @@ export default async function props(ctx) {
   for (const rd of vehRoads) {
     const L = polyLength(rd.pts);
     if (rd.type === 'service' && !rd.name && L < 45) continue;
-    const step = rd.type === 'primary' ? 30 : 27;
+    const step = rd.type === 'primary' ? 28 : 24;
     let i = hashStr(rd.pts[0].join()) % 2;
     let k = 0;
     for (const s of along(rd.pts, step, 6 + (hashStr(String(L)) % 10))) {
       i++;
       const side = rd.type === 'primary' ? (i % 2 ? 1 : -1) : i % 2 ? 1 : -1;
       const nx = -s.dz * side, nz = s.dx * side;
-      if (nearJunction(s.x, s.z, rd.w + 6)) continue;
+      if (nearJunction(s.x, s.z, rd.w / 2 + 6)) continue;
       let x = 0, z = 0, okL = false;
       for (const sh of [0, 3, -3, 6, -6]) {
         for (const off of [rd.w / 2 + 0.75, rd.w / 2 + 3.3]) {
           x = s.x + s.dx * sh + nx * off; z = s.z + s.dz * sh + nz * off;
-          if (nearOtherRoad(x, z, rd, 2.5) || nearJunction(x, z, rd.w + 4)) continue;
-          const on = onRoad(x, z, 0.25, true); if (on) continue;
-          if (inBuilding(x, z, 0.8) || inWater(x, z, 0.5) || nearTree(x, z, 0.3) || taken(x, z, 0.3)) continue;
+          if (nearOtherRoad(x, z, rd, 2.5) || nearJunction(x, z, rd.w / 2 + 4)) continue;
+          if (onRoad(x, z, 0.25, true) || inBuilding(x, z, 0.8) || inWater(x, z, 0.5) || nearTree(x, z, 0.3) || taken(x, z, 0.3)) continue;
           okL = true; break;
         }
         if (okL) break;
@@ -485,7 +483,7 @@ export default async function props(ctx) {
       lampGrid.insertBox([x, z], x, z, x, z);
       const ry = yawTo(-nx, -nz);
       const m = M(x, 0, z, ry);
-      put(lamp.solid, m); putGlow(lamp.lens, m);
+      put(lamp.solid, m, true); putGlow(lamp.lens, m);
       const hx = x - nx * 1.9, hz = z - nz * 1.9;
       glowPts.push(hx, 7.55, hz);
       poolGeos.push(new THREE.PlaneGeometry(11, 11).rotateX(-Math.PI / 2).translate(hx, 0.13, hz));
@@ -502,7 +500,7 @@ export default async function props(ctx) {
   const bracket = merge([bar([0, 3.55, 0], [0, 3.55, 0.85], 0.025, '#7b848b'), bar([0, 5.95, 0], [0, 5.95, 0.85], 0.025, '#7b848b')]);
   for (const b of banners) {
     const ry = yawTo(-b.nx, -b.nz);
-    put(bracket, M(b.x, 0, b.z, ry));
+    put(bracket, M(b.x, 0, b.z, ry), true);
     const cx = b.x - b.nx * 0.46, cz = b.z - b.nz * 0.46;
     const it = bannerItems[b.v % 4];
     // banner plane contains the bracket: faces along the road both ways
@@ -540,8 +538,8 @@ export default async function props(ctx) {
           const t = textTex(name, { font: `700 60px ${SANS}`, color: '#ffffff', bg: '#17663f', border: '#ffffff', pad: 30, h: 96 });
           const it = sign.item('st-' + name, t.tex.image.width, t.tex.image.height, drawCanvas(t.tex.image));
           const h = 0.4, w = Math.min(2.6, h * t.aspect);
-          put(signPole, M(x, 0, z));
-          put(merge([B(w + 0.06, h + 0.06, 0.05, '#e9e9e4', 0, 0, 0)]), M(x, 2.72, z, yawTo(nx, nz)));
+          put(signPole, M(x, 0, z), true);
+          put(merge([B(w + 0.06, h + 0.06, 0.05, '#e9e9e4', 0, 0, 0)]), M(x, 2.72, z, yawTo(nx, nz)), true);
           sign.quad(it, w, h, M(x + nx * 0.03, 2.72, z + nz * 0.03, yawTo(nx, nz)));
           sign.quad(it, w, h, M(x - nx * 0.03, 2.72, z - nz * 0.03, yawTo(-nx, -nz)));
           collider(x, z, 0.12);
@@ -680,13 +678,13 @@ export default async function props(ctx) {
     let v = -R.h / 2 + 0.6, ph = 0;
     while (v + 4.8 <= R.h / 2 - 0.3) { rows.push({ vc: v + 2.4, face: ph % 2 === 0 ? -1 : 1 }); v += 4.8; if (ph % 2 === 0) v += 6; ph++; }
     rows.forEach((row, ri) => {
-      const motorRow = rows.length > 2 && ri % 3 === 2;
+      const motorRow = rows.length > 3 && ri % 4 === 3;
       if (motorRow) {
         // dense two-wheeler row
         for (let u = -R.w / 2 + 3; u < R.w / 2 - 3; u += 9) {
           const [x, z] = at(u + 4, row.vc + row.face * 0.8);
           if (!pointInPoly(x, z, a.pts)) continue;
-          twoWheelerRow(x, z, ux, uz, vx * row.face, vz * row.face, 8, 'motor', { gaps: 0.2 });
+          twoWheelerRow(x, z, ux, uz, vx * row.face, vz * row.face, 7, 'motor', { gaps: 0.3 });
         }
         return;
       }
@@ -761,7 +759,7 @@ export default async function props(ctx) {
   const secIt = sign.item('security', 384, 96, drawLabel('SECURITY', '#1e3a5f', '#fff'));
   const addBooth = (x, z, fx, fz) => {
     if (!free(x, z, 1.5, { trees: true })) return false;
-    const m = M(x, 0, z, yawTo(fx, fz)); put(boothSolid, m); putGlow(boothGlass, m);
+    const m = M(x, 0, z, yawTo(fx, fz)); put(boothSolid, m, true); putGlow(boothGlass, m);
     const q = M(0, 3.0, 0.985); q.premultiply(m); sign.quad(secIt, 1.6, 0.36, q);
     const q2 = M(0, 3.0, 0.915, Math.PI); q2.premultiply(m); sign.quad(secIt, 1.6, 0.36, q2);
     collider(x, z, 1.45); count('booths', 1, x, z); return true;
@@ -829,12 +827,12 @@ export default async function props(ctx) {
       for (const d of [pw + 1.2, pw + 8.5]) { const [x, z] = spot(sides[1] * d, 1.2); if (addBins(x, z, e.nx, e.nz)) break; }
       if (r() < 0.75) { // staff / day-scholar two-wheelers along the façade
         const [x, z] = spot(sides[0] * (pw + 12 + r() * 4), 3.2);
-        twoWheelerRow(x, z, ax, az, -e.nx, -e.nz, 6 + Math.floor(r() * 7), 'motor');
+        twoWheelerRow(x, z, ax, az, -e.nx, -e.nz, 5 + Math.floor(r() * 6), 'motor');
       }
     } else if (hostel) {
       for (const d of [pw + 2.5, pw + 4.5, pw + 7]) { const [x, z] = spot(sides[0] * d, 3.5); if (addBooth(x, z, ax * -sides[0], az * -sides[0])) break; }
       for (const d of [pw + 1.2, pw + 3]) { const [x, z] = spot(sides[1] * d, 1.2); if (addBins(x, z, e.nx, e.nz)) break; }
-      if (r() < 0.6) { const [x, z] = spot(sides[1] * (pw + 8 + r() * 4), 2.6); twoWheelerRow(x, z, ax, az, -e.nx, -e.nz, 6 + Math.floor(r() * 8), r() < 0.5 ? 'cycle' : 'motor'); }
+      if (r() < 0.45) { const [x, z] = spot(sides[1] * (pw + 8 + r() * 4), 2.6); twoWheelerRow(x, z, ax, az, -e.nx, -e.nz, 5 + Math.floor(r() * 6), r() < 0.5 ? 'cycle' : 'motor'); }
       if (cat === 'hostel-men' || cat === 'hostel-women') for (const d of [pw + 6, pw + 10]) { const [x, z] = spot(sides[1] * d, 1.4); if (addCooler(x, z, e.nx, e.nz)) break; }
     } else {
       for (const d of [pw + 1.2, pw + 3]) { const [x, z] = spot(sides[1] * d, 1.2); if (addBins(x, z, e.nx, e.nz)) break; }
@@ -854,7 +852,7 @@ export default async function props(ctx) {
       const nx = -dir[1] * sd, nz = dir[0] * sd;
       const bx = c[0] + nx * (best.w / 2 + 0.45), bz = c[1] + nz * (best.w / 2 + 0.45);
       if (inBuilding(bx, bz, 0.3)) continue;
-      put(boomP, M(bx, 0, bz, Math.atan2(nz, -nx)));
+      put(boomP, M(bx, 0, bz, Math.atan2(nz, -nx)), true);
       collider(bx, bz, 0.25);
       for (const a of [3.2, -3.2, 5, -5]) { const x = bx + nx * 2 + dir[0] * a, z = bz + nz * 2 + dir[1] * a; if (addBooth(x, z, -nx, -nz)) break; }
       count('boomBarriers', 1, bx, bz); break;
@@ -882,7 +880,7 @@ export default async function props(ctx) {
       B(4.6, 0.07, 0.42, '#7a5232', 0, 0.48, -0.5), B(0.08, 0.45, 0.35, '#55606a', -2, 0.24, -0.5), B(0.08, 0.45, 0.35, '#55606a', 2, 0.24, -0.5),
       B(3.4, 0.5, 0.08, '#14427a', 0, 3.1, 1.0), B(0.06, 0.4, 0.06, '#55606a', -1.2, 2.86, 1.0), B(0.06, 0.4, 0.06, '#55606a', 1.2, 2.86, 1.0),
     ]);
-    put(shelter, m);
+    put(shelter, m, true);
     const busIt = sign.item('busstop', 512, 80, drawLabel('VIT  ·  BUS STOP', '#14427a', '#fff'));
     const q = M(0, 3.1, 1.045); q.premultiply(m); sign.quad(busIt, 3.3, 0.48, q);
     const q2 = M(0, 3.1, 0.955, Math.PI); q2.premultiply(m); sign.quad(busIt, 3.3, 0.48, q2);
@@ -894,7 +892,7 @@ export default async function props(ctx) {
 
   // ================================================================ 7. hoardings near the main gate, TT and SJT
   const hoardIts = { riviera: sign.item('hoard-riv', 1024, 480, drawHoarding('riviera')), gravitas: sign.item('hoard-grv', 1024, 480, drawHoarding('gravitas')) };
-  const hoardP = merge([B(0.22, 4.6, 0.22, '#5a6168', -2.6, 2.3, -0.12), B(0.22, 4.6, 0.22, '#5a6168', 2.6, 2.3, -0.12), B(7.3, 3.5, 0.12, '#3b4046', 0, 4.0, 0), B(7.3, 0.08, 0.5, '#3b4046', 0, 2.24, 0.2)]);
+  const hoardP = merge([B(0.22, 4.6, 0.22, '#5a6168', -2.6, 2.3, -0.12), B(0.22, 4.6, 0.22, '#5a6168', 2.6, 2.3, -0.12), B(7.3, 3.5, 0.12, '#8a9097', 0, 4.0, 0), B(0.12, 3.0, 0.1, '#5a6168', -2.6, 4.0, -0.1), B(0.12, 3.0, 0.1, '#5a6168', 2.6, 4.0, -0.1), B(7.0, 0.1, 0.1, '#5a6168', 0, 4.0, -0.1), B(7.3, 0.08, 0.5, '#3b4046', 0, 2.24, 0.2)]);
   const hoardLamp = merge([B(0.4, 0.08, 0.2, '#f6f1e0', -2, 5.85, 0.45), B(0.4, 0.08, 0.2, '#f6f1e0', 2, 5.85, 0.45)]);
   const hoardArm = merge([bar([-2, 5.75, 0.06], [-2, 5.85, 0.45], 0.02, '#333'), bar([2, 5.75, 0.06], [2, 5.85, 0.45], 0.02, '#333')]);
   for (const [ax, az, kind] of [[-445, 372, 'riviera'], [-40, 175, 'gravitas'], [-330, 225, 'riviera'], [360, 150, 'gravitas']]) {
@@ -908,7 +906,7 @@ export default async function props(ctx) {
     for (const back of [best.w / 2 + 5, best.w / 2 + 8, best.w / 2 + 11]) for (const sl of [0, 6, -6, 12, -12]) { if (s) break; const x = c[0] - fx * back + fz * sl, z = c[1] - fz * back - fx * sl; if (ok(x, z)) s = [x, z]; }
     if (!s) continue;
     const m = M(s[0], 0, s[1], yawTo(fx, fz));
-    put(hoardP, m); put(hoardArm, m); putGlow(hoardLamp, m);
+    put(hoardP, m, true); put(hoardArm, m, true); putGlow(hoardLamp, m);
     const q = M(0, 4.0, 0.065); q.premultiply(m); sign.quad(hoardIts[kind], 7.0, 3.28, q);
     const [l0x, , l0z] = W(-2.6, 0, -0.12, s[0], s[1], yawTo(fx, fz)), [l1x, , l1z] = W(2.6, 0, -0.12, s[0], s[1], yawTo(fx, fz));
     collider(l0x, l0z, 0.25); collider(l1x, l1z, 0.25); claim(s[0], s[1], 3.6);
@@ -952,7 +950,8 @@ export default async function props(ctx) {
     const t = textTex(sp.name.toUpperCase(), { font: `800 60px ${SANS}`, color: pal[1], bg: pal[0], border: pal[1], pad: 34, h: 100 });
     const it = sign.item('shop-' + sp.name, t.tex.image.width, t.tex.image.height, drawCanvas(t.tex.image));
     let ax, az, fx, fz;
-    if (edge) {
+    if (edge && sp.b && sp.b.meta?.sign) { ax = edge.x; az = edge.z; fx = edge.nx; fz = edge.nz; } // buildings.js already signs it
+    else if (edge) {
       // centre the sign on the POI's projection, but keep it on the wall
       const ex = edge.q[0] - edge.p[0], ez = edge.q[1] - edge.p[1], eL = Math.hypot(ex, ez);
       const tt = sp.b ? 0.5 : Math.max(0.15, Math.min(0.85, ((edge.x - edge.p[0]) * ex + (edge.z - edge.p[1]) * ez) / (eL * eL)));
@@ -962,7 +961,7 @@ export default async function props(ctx) {
       const hh = Math.min(h, w / t.aspect);
       const y = Math.max(2.4, Math.min(bh - hh / 2 - 0.15, sp.big ? 4.2 : 3.1));
       const m = M(ax + fx * 0.08, y, az + fz * 0.08, yawTo(fx, fz));
-      put(merge([B(w + 0.1, hh + 0.1, 0.08, '#2b2b2b', 0, 0, -0.03)]), m);
+      put(merge([B(w + 0.1, hh + 0.1, 0.08, '#2b2b2b', 0, 0, -0.03)]), m, true);
       sign.quad(it, w, hh, M(ax + fx * 0.13, y, az + fz * 0.13, yawTo(fx, fz)));
       count('shopSigns', 1, ax, az);
     } else {
@@ -974,6 +973,7 @@ export default async function props(ctx) {
       const m = M(ax, 0, az, yawTo(fx, fz));
       put(merge([B(0.08, 2.9, 0.08, '#333', -w / 2 + 0.1, 1.45, -0.06), B(0.08, 2.9, 0.08, '#333', w / 2 - 0.1, 1.45, -0.06), B(w + 0.1, h + 0.1, 0.06, '#2b2b2b', 0, 2.62, -0.03)]), m);
       const q = M(0, 2.62, 0.005); q.premultiply(m); sign.quad(it, w, h, q);
+      const q2 = M(0, 2.62, -0.065, Math.PI); q2.premultiply(m); sign.quad(it, w, h, q2);
       collider(ax, az, 0.5);
       count('shopSigns', 1, ax, az);
     }
@@ -988,6 +988,7 @@ export default async function props(ctx) {
       const dx = fx * c - fz * s, dz = fx * s + fz * c;
       const tx = ax + dx * dist + (r() - 0.5) * 2, tz = az + dz * dist + (r() - 0.5) * 2;
       if (!free(tx, tz, 1.25, { trees: true })) continue;
+      if ([0.25, 0.5, 0.75].some((k) => onRoad(ax + (tx - ax) * k, az + (tz - az) * k, 0, false))) continue; // stay on this side of the road
       put(umb ? tableProtos[Math.floor(r() * tableProtos.length)] : plainTables[Math.floor(r() * plainTables.length)], M(tx, 0, tz, r() * 6.28));
       collider(tx, tz, 0.55); claim(tx, tz, 1.25);
       placed++; count('tables', 1, tx, tz);
@@ -1040,6 +1041,22 @@ export default async function props(ctx) {
   for (const w of data.walls) wallLine(w.pts, 2.2);
   // a low compound wall along the campus boundary where it runs beside Katpadi Road
   const mainRoads = [...roads, ...data.context.roads].filter((rd) => rd.type === 'primary');
+  // the OSM boundary hugs the carriageway: pull wall vertices into campus so they sit just off the road edge
+  const inset = (v, ring) => {
+    let best = null;
+    for (const rd of mainRoads) for (let i = 1; i < rd.pts.length; i++) {
+      const c = closestOnSeg(v[0], v[1], rd.pts[i - 1][0], rd.pts[i - 1][1], rd.pts[i][0], rd.pts[i][1]);
+      if (!best || c[3] < best.d2) best = { c, d2: c[3], w: rd.w };
+    }
+    if (!best) return v;
+    const want = best.w / 2 + 2.6, d = Math.sqrt(best.d2);
+    if (d >= want) return v;
+    let dx = v[0] - best.c[0], dz = v[1] - best.c[1];
+    const l = Math.hypot(dx, dz);
+    if (l < 1e-3) { dx = 0; dz = -1; } else { dx /= l; dz /= l; }
+    if (!pointInPoly(best.c[0] + dx * want, best.c[1] + dz * want, ring)) { dx = -dx; dz = -dz; }
+    return [best.c[0] + dx * want, best.c[1] + dz * want];
+  };
   for (const ring of data.boundary) {
     const pts = [...ring, ring[0]];
     let run = [];
@@ -1047,7 +1064,7 @@ export default async function props(ctx) {
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i], mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
       const near = mainRoads.some((rd) => distToPolyline(mx, mz, rd.pts) < rd.w / 2 + 25) && mainRoads.some((rd) => distToPolyline(a[0], a[1], rd.pts) < rd.w / 2 + 30);
-      if (near) { if (!run.length) run.push(a); run.push(b); } else flushRun();
+      if (near) { if (!run.length) run.push(inset(a, ring)); run.push(inset(b, ring)); } else flushRun();
     }
     flushRun();
   }
@@ -1055,10 +1072,12 @@ export default async function props(ctx) {
   // ================================================================ build meshes
   const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.05 });
   const meshes = [];
-  for (const geos of solid.values()) {
+  const nearChunks = [];
+  for (const [key, geos] of solid) {
     const mesh = new THREE.Mesh(mergeGeometries(geos), solidMat);
-    mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'props-solid';
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.name = 'props-solid-' + key;
     scene.add(mesh); meshes.push(mesh);
+    if (key[0] === 'n') { mesh.geometry.computeBoundingSphere(); nearChunks.push({ mesh, c: mesh.geometry.boundingSphere.center, r: mesh.geometry.boundingSphere.radius }); }
   }
   if (wallGeos.length) {
     const wm = new THREE.Mesh(mergeGeometries(wallGeos), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
@@ -1079,7 +1098,7 @@ export default async function props(ctx) {
   if (pb.geo) { const pm = new THREE.Mesh(pb.geo, plateMat); pm.name = 'props-plates'; scene.add(pm); meshes.push(pm); }
   // night: light pools under lamps + soft glow halos
   const poolMat = new THREE.MeshBasicMaterial({
-    map: radialTex([[0, 'rgba(255,214,150,0.85)'], [0.35, 'rgba(255,196,120,0.45)'], [0.7, 'rgba(255,180,100,0.12)'], [1, 'rgba(255,170,90,0)']]),
+    map: radialTex([[0, 'rgba(255,205,135,1)'], [0.3, 'rgba(255,186,105,0.6)'], [0.65, 'rgba(255,170,90,0.16)'], [1, 'rgba(255,160,80,0)']]),
     transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
   });
   const pools = new THREE.Mesh(mergeGeometries(poolGeos), poolMat);
@@ -1092,17 +1111,24 @@ export default async function props(ctx) {
   const glow = new THREE.Points(gg, glowMat); glow.visible = false; glow.renderOrder = 3; glow.name = 'props-glow'; scene.add(glow);
 
   for (const geos of solid.values()) for (const g of geos) g.dispose();
+  const NEAR = 320 * Math.max(0.75, quality); // small props fade out of the draw list beyond this
+  let cullT = 0;
   console.info('props', JSON.stringify(stats), `atlas ${sb.H}px`, `${Math.round(performance.now() - t0)} ms`);
   if (typeof window !== 'undefined') window.__props = { stats, where, meshes, signTex: sb.tex, plateTex: pb.tex };
 
   let lastN = -1;
   return {
     update(dt, f) {
+      if ((cullT -= dt) <= 0 && f.camera) {
+        cullT = 0.25;
+        const p = f.camera.position;
+        for (const ch of nearChunks) { const d = Math.hypot(ch.c.x - p.x, ch.c.z - p.z) - ch.r; ch.mesh.visible = d < NEAR; ch.mesh.castShadow = d < 150; }
+      }
       const n = Math.round((f.night || 0) * 100) / 100;
       if (n === lastN) return;
       lastN = n;
       lampMat.emissiveIntensity = n * 2.6;
-      poolMat.opacity = n * 0.55; pools.visible = n > 0.02;
+      poolMat.opacity = n * 0.8; pools.visible = n > 0.02;
       glowMat.opacity = n * 0.9; glow.visible = n > 0.02;
       signMat.emissiveIntensity = n * 0.38;
       plateMat.emissiveIntensity = n * 0.12;

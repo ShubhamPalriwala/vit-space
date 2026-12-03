@@ -93,7 +93,7 @@ export class UI {
     if (matchMedia('(pointer: coarse)').matches) { $('touch').hidden = false; this.bindTouch(); }
     if (!this.started) {
       // first entry: through the main gate
-      this.player.teleport(-487, 372, Math.PI);
+      this.player.teleport(-465.5, 428, Math.PI);
       this.started = true;
       setTimeout(() => this.toast('VIT Vellore', 'Welcome, ' + (me.name || 'fresher') + ' · ' + this.regOf(me)), 400);
       setTimeout(() => { $('hint').style.opacity = 0.0; }, 14000);
