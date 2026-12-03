@@ -7,10 +7,15 @@
 //    emergency-assembly-point signs, a fire hydrant, campus gates (OSM barrier=gate), battery-car stop signs
 //  · CCTV cameras at building entrances, potted plants flanking academic doors, clothes lines on hostel terraces,
 //    and the "today's menu" board at the K/L mess
+//  · the places from the official Students' Welfare campus map that OSM doesn't have (EXTRA_PLACES in places.js):
+//    kiosks (Lassi House, Namma Chai, HS Foods, Aavin…), shop fronts, numbered gates 1A/2A/3/3A/5/11/11A, cycle-rent
+//    stands, the parcel point, area boards (KC Lawn, SJT Ground, Woodys Parking), subway signs, and the shops outside
+//    the walls on Katpadi Road (bus stand, Mamu galli, Akansha's, the Gate 3 row)
 // Everything is merged into three meshes: vertex-coloured solids, one canvas-atlas board mesh and a night glow mesh.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInPoly, closestOnSeg, distToPolyline, rng, hashStr, signedArea } from './geo.js';
+import { EXTRA_PLACES } from '../data/places.js';
 
 const SANS = '"DM Sans", system-ui, sans-serif';
 const _c = new THREE.Color();
@@ -153,12 +158,12 @@ function drawCross(x, W, H) {
 
 // ------------------------------------------------------------------ content (facts from vit.ac.in building pages)
 const DIRECTORIES = {
-  'Silver Jubilee Tower': { title: 'SILVER JUBILEE TOWER', sub: 'SJT · GROUND + 8 FLOORS · OPENED 29.09.2009', rows: [['SCOPE', 'School of Computer Science & Engg.'], ['SCORE', 'School of Computer Science, Engg. & IS'], ['VITBS', 'VIT Business School'], ['OFFICE', 'Academic Office · COE Office'], ['PAT', 'Placement & Training · SDC'], ['G', 'Canteen · Lift lobby']], foot: 'WEAR YOUR ID CARD · PLEASE QUEUE FOR THE LIFTS' },
-  'Technology Tower': { title: 'TECHNOLOGY TOWER', sub: 'TT · GROUND + 7 FLOORS · TT ANNEXE', rows: [['SELECT', 'School of Electrical Engineering'], ['SENSE', 'School of Electronics Engineering'], ['SAS', 'School of Advanced Sciences'], ['SSL', 'School of Social Sciences & Languages'], ['TBI', 'Technology Business Incubator · TIFAC-CORE'], ['AUDI', 'Dr. B.R. Ambedkar · Kamaraj Auditoriums']], foot: 'WEAR YOUR ID CARD · FOLLOW THE DRESS CODE' },
-  'Main Building': { title: 'DR. M.G.R. BLOCK', sub: 'MAIN BUILDING · BASEMENT + G + 3', rows: [['CHAN', "Chancellor's Office"], ['ADM', 'Admissions Office'], ['FIN', 'Finance Office'], ['SW', "Office of Students' Welfare"], ['IR', 'International Relations'], ['AUDI', 'Dr. M. Chenna Reddy Auditorium · Rajaji Hall']], foot: 'VISITORS PLEASE REPORT AT THE RECEPTION' },
+  'Silver Jubilee Tower': { title: 'SILVER JUBILEE TOWER', sub: 'SJT · GROUND + 8 FLOORS · OPENED 29.09.2009', rows: [['SCOPE', 'School of Computer Science & Engg.'], ['SCORE', 'School of Computer Science, Engg. & IS'], ['OFFICE', 'Academic Office · COE Office'], ['4F', 'Homi Bhabha Gallery'], ['6F', 'Sarojini Naidu Gallery'], ['8F', 'Bhagat Singh Gallery'], ['G', "Domino's · Lift lobby"]], foot: 'WEAR YOUR ID CARD · PLEASE QUEUE FOR THE LIFTS' },
+  'Technology Tower': { title: 'TECHNOLOGY TOWER', sub: 'TT · GROUND + 7 FLOORS · TT ANNEXE', rows: [['SELECT', 'School of Electrical Engineering'], ['SENSE', 'School of Electronics Engineering'], ['SAS', 'School of Advanced Sciences'], ['SSL', 'School of Social Sciences & Languages'], ['GF', 'Ambedkar Auditorium · Shakespeare Gallery'], ['2F', 'VOC Gallery'], ['7F', 'Kamaraj Auditorium']], foot: 'WEAR YOUR ID CARD · FOLLOW THE DRESS CODE' },
+  'Main Building': { title: 'DR. M.G.R. BLOCK', sub: 'MAIN BUILDING · BASEMENT + G + 3', rows: [['CHAN', "Chancellor's Office"], ['ADM', 'Admissions Office'], ['FIN', 'Finance Office'], ['IR', 'International Relations'], ['GF', 'Channa Reddy Auditorium'], ['2F', 'Rajaji Hall']], foot: 'VISITORS PLEASE REPORT AT THE RECEPTION' },
   'Sir M. Visvesvaraya Block': { title: 'SIR M. VISVESVARAYA BLOCK', sub: 'SMV · "THE HEXAGON" · OPENED 20.09.1998', rows: [['SBST', 'School of Bio Sciences & Technology'], ['LABS', 'Chemistry & Biotechnology Labs'], ['', 'Classrooms · Faculty Cabins']], foot: 'LAB COATS MANDATORY IN LABS' },
   'G. D. Naidu Block': { title: 'G.D. NAIDU BLOCK', sub: 'GDN · WORKSHOPS · LABS · CLASSROOMS', rows: [['WS', 'Workshop cum Laboratory'], ['ARC', 'Automotive Research Centre'], ['NSS', 'National Service Scheme Office'], ['', 'Canteen · Xerox · ATM nearby']], foot: 'SAFETY SHOES IN THE WORKSHOP' },
-  'Pearl Research Park': { title: 'PEARL RESEARCH PARK', sub: 'PRP · LOWER GROUND + G + 7 · BLOCKS A–E', rows: [['LABS', 'Computer · Physics · Chemistry · Biotech Labs'], ['RC', 'Research Centres · Faculty Cabins'], ['B04', 'Gallery B04 – B07'], ['CAFE', 'Cafeteria · Stationery · Xerox'], ['', 'Opened 1 February 2023']], foot: 'WEAR YOUR ID CARD AT ALL TIMES' },
+  'Pearl Research Park': { title: 'PEARL RESEARCH PARK', sub: 'PRP · LOWER GROUND + G + 7 · BLOCKS A–F', rows: [['LABS', 'Computer · Physics · Chemistry · Biotech Labs'], ['5–6F', 'Agriculture (VAIAL)'], ['B04', 'Gallery B04 – B07'], ['CAFE', 'Cafeteria · Stationery · Xerox'], ['SW', "PRP Annex: Office of Students' Welfare"], ['', 'Opened 1 February 2023']], foot: 'WEAR YOUR ID CARD AT ALL TIMES' },
   'Mahatma Gandhi Block': { title: 'GANDHI BLOCK', sub: 'MGB · LG · UG · 1 · MEZZANINE · 2', rows: [['ARCH', 'V-SPARC · School of Architecture'], ['DES', 'V-SIGN · School of Design'], ['AUDI', 'Era Sezhiyan Auditorium'], ['LG', 'Food Court'], ['', 'IGBC Platinum rated green building']], foot: 'STUDIOS OPEN TILL LATE · KEEP IT TIDY' },
   'CDMM Building': { title: 'CDMM', sub: 'CENTRE FOR DISASTER MITIGATION & MANAGEMENT', rows: [['CDMM', 'Disaster Research Lab'], ['', 'Classrooms · Smart Classrooms'], ['', 'Research Labs · Faculty Cabins']], foot: 'WEAR YOUR ID CARD AT ALL TIMES' },
   'Periyar E.V.R. Central Library': { title: 'CENTRAL LIBRARY', sub: 'PERIYAR E.V.R. CENTRAL LIBRARY', rows: [['MON', 'Mon – Fri  7:30 AM – 12:30 AM'], ['SAT', 'Sat, Sun & holidays: shorter hours'], ['ID', 'Biometric entry · RFID self check-out'], ['', 'Discussion rooms on request']], foot: 'SILENCE PLEASE · NO FOOD INSIDE' },
@@ -453,6 +458,7 @@ export default async function details(ctx) {
     count('prpPlates');
   }
 
+  const NAMED_GATES = EXTRA_PLACES.filter((p) => p.model?.type === 'gate');
   // =============================================================== 6. telescope, wells, assembly points, hydrant, gates
   for (const fe of feats) {
     if (fe.kind === 'telescope') {
@@ -504,6 +510,7 @@ export default async function details(ctx) {
     } else if (fe.kind === 'gate') {
       const mg = byName('Main Gate');
       if (mg && Math.hypot(mg.c[0] - fe.x, mg.c[1] - fe.z) < 45) continue; // landmarks.js draws the Main Gate
+      if (NAMED_GATES.some((g) => Math.hypot(g.x - fe.x, g.z - fe.z) < 16)) continue; // section 10 draws a numbered arch here
       let ax, az, half, cx = fe.x, cz = fe.z;
       if (fe.pts) {
         const a = fe.pts[0], b = fe.pts[fe.pts.length - 1];
@@ -657,6 +664,373 @@ export default async function details(ctx) {
     const s = besideEntrance(mess, [pw + 1.5, pw + 3.5, pw + 6], 1.8, 0.7);
     if (s) { const it = atlas.item('messmenu', 320, 360, drawMenu); standBoard(s.x, s.z, s.nx, s.nz, it, 1.0, 1.125, { legH: 0.7, frame: '#5a4128' }); count('messMenus'); }
   }
+
+  // =============================================================== 10. places from the official Students' Welfare campus map
+  // Kiosks, shop fronts, numbered gates, cycle-rent stands, area boards and the shops outside the walls. Positions come
+  // from EXTRA_PLACES in places.js (map → OSM affine fit); each spot is nudged to the nearest free ground.
+  const railLines = (data.railways || []).filter((rl) => rl.pts?.length > 1).map((rl) => rl.pts);
+  const nearRail = (x, z, d) => railLines.some((p) => distToPolyline(x, z, p) < d);
+  const nearestRoad = (x, z, maxD = 30, skip = null) => {
+    let best = null;
+    for (const rd of world.roadGrid.query(x, z, maxD)) {
+      if (skip && skip(rd)) continue;
+      for (let i = 1; i < rd.pts.length; i++) {
+        const p = rd.pts[i - 1], q = rd.pts[i], c = closestOnSeg(x, z, p[0], p[1], q[0], q[1]), d = Math.sqrt(c[3]);
+        if (d > maxD || (best && d >= best.d)) continue;
+        const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+        best = { x: c[0], z: c[1], d, fx: d > 1e-3 ? (c[0] - x) / d : 0, fz: d > 1e-3 ? (c[1] - z) / d : 1, dx: (q[0] - p[0]) / L, dz: (q[1] - p[1]) / L, w: rd.w, rd };
+      }
+    }
+    return best;
+  };
+  // traffic islands and turning loops are "free" too: reject spots with road on all four sides within 9 m
+  const FOOTISH = new Set(['footway', 'steps', 'path', 'pedestrian', 'cycleway']);
+  const onCarriageway = (x, z) => { for (const rd of world.roadGrid.query(x, z, 8)) if (!FOOTISH.has(rd.type) && distToPolyline(x, z, rd.pts) < rd.w / 2) return true; return false; };
+  const islanded = (x, z) => [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => { for (let s = 1; s <= 9; s += 1) if (onCarriageway(x + dx * s, z + dz * s)) return true; return false; });
+  const freeNear = (x, z, rad, maxR = 10, opt) => {
+    for (let k = 0; k < 60; k++) {
+      const a = k * 2.39996, d = k ? Math.sqrt(k / 60) * maxR : 0;
+      const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+      if (isFree(px, pz, rad, opt) && !nearRail(px, pz, 8) && !islanded(px, pz)) return [px, pz];
+    }
+    return null;
+  };
+  const faceRoad = (x, z) => { const rd = nearestRoad(x, z, 35); return rd && rd.d > 0.5 ? [rd.fx, rd.fz] : [0, 1]; };
+  function drawFascia(name, sub, bg, fg) {
+    return (x, W, H) => {
+      x.fillStyle = bg; x.fillRect(0, 0, W, H);
+      x.fillStyle = fg; x.fillRect(0, 0, W, 5); x.fillRect(0, H - 5, W, 5);
+      if (sub) {
+        fit(x, name, W / 2, H * 0.38, W - 26, `800 ${Math.round(H * 0.44)}px ${SANS}`, fg);
+        x.fillStyle = 'rgba(0,0,0,0.16)'; x.fillRect(0, H * 0.68, W, H * 0.32 - 5);
+        fit(x, sub, W / 2, H * 0.83, W - 26, `700 ${Math.round(H * 0.19)}px ${SANS}`, fg);
+      } else fit(x, name, W / 2, H / 2 + 2, W - 26, `800 ${Math.round(H * 0.56)}px ${SANS}`, fg);
+    };
+  }
+  function drawGateSign(num, sub) {
+    return (x, W, H) => {
+      const NAVY = '#1b2f57';
+      x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H);
+      x.strokeStyle = NAVY; x.lineWidth = 10; x.strokeRect(5, 5, W - 10, H - 10);
+      fit(x, 'VIT', W / 2, H * 0.25, W - 60, `800 ${Math.round(H * 0.3)}px "DM Serif Display", Georgia, serif`, NAVY);
+      x.fillStyle = NAVY; x.fillRect(10, H * 0.47, W - 20, H * 0.53 - 10);
+      if (sub) { fit(x, num, W / 2, H * 0.64, W - 50, `800 ${Math.round(H * 0.22)}px ${SANS}`, '#fff'); fit(x, sub, W / 2, H * 0.85, W - 50, `700 ${Math.round(H * 0.1)}px ${SANS}`, '#e6ecf5'); }
+      else fit(x, num, W / 2, H * 0.73, W - 50, `800 ${Math.round(H * 0.26)}px ${SANS}`, '#fff');
+    };
+  }
+  const fascia = (o, name) => atlas.item('fx-' + (o.board || name) + (o.sub || '') + o.bg, 420, 110, drawFascia(o.board || name.toUpperCase(), o.sub, o.bg || '#12305e', o.fg || '#ffffff'));
+  const awning = (w, y, z0, depth, cols, m) => {
+    const n = Math.max(3, Math.round(w / 0.55));
+    for (let i = 0; i < n; i++) add(new THREE.BoxGeometry(w / n, 0.04, depth).translate(-w / 2 + (i + 0.5) * w / n, 0, depth / 2), i % 2 ? cols[1] : cols[0], M(0, y, z0, 0, 0.32).premultiply(m));
+  };
+  const tube = (w, y, z, m) => glow(new THREE.PlaneGeometry(w, 0.06).translate(0, y, z), '#fff6dc', m);
+
+  // a free-standing stall: back + side walls, open counter front, striped awning, name board on top
+  const kiosk = (x, z, fx, fz, o, name) => {
+    const w = o.w || 3.0, d = o.d || 2.2, h = o.h || 2.5;
+    const m = M(x, 0, z, yawTo(fx, fz));
+    const wall = o.wall || '#efe6d2', trim = o.trim || '#7b5b3a';
+    box(w + 0.3, 0.15, d + 0.3, '#a9a397', 0, 0.075, 0, m);
+    box(w, h, 0.12, wall, 0, h / 2, -d / 2 + 0.06, m);
+    for (const s of [-1, 1]) box(0.12, h, d, wall, s * (w / 2 - 0.06), h / 2, 0, m);
+    box(w - 0.24, 1.0, 0.14, trim, 0, 0.5, d / 2 - 0.07, m);
+    box(w + 0.1, 0.06, 0.55, '#d9d2c3', 0, 1.03, d / 2 - 0.02, m);
+    box(w, 0.45, 0.12, wall, 0, h - 0.225, d / 2 - 0.06, m);
+    box(w - 0.3, h - 1.3, 0.04, '#2d2a26', 0, 1.05 + (h - 1.3) / 2, -d / 2 + 0.14, m); // shelves in the dark
+    for (let k = 0; k < 3; k++) box(w - 0.5, 0.05, 0.3, '#c9b48a', 0, 1.35 + k * 0.38, -d / 2 + 0.3, m);
+    box(w + 0.5, 0.12, d + 0.5, o.roof || '#8a8f94', 0, h + 0.06, 0.05, m);
+    awning(w + 0.2, h - 0.5, d / 2, 0.95, o.awning || [o.bg || '#c0392b', '#f4efe6'], m);
+    const it = fascia(o, name), bw = Math.min(w + 0.4, 3.6), bh = (bw * it.h) / it.w;
+    box(bw + 0.08, bh + 0.08, 0.06, '#2b2b2b', 0, h + 0.14 + bh / 2, d / 2 - 0.02, m);
+    board(it, bw, bh, M(0, h + 0.14 + bh / 2, d / 2 + 0.016).premultiply(m));
+    tube(w - 0.5, h - 0.52, d / 2 - 0.12, m);
+    collider(x, z, Math.max(w, d) * 0.52); claim(x, z, Math.max(w, d) * 0.75);
+  };
+  // a shop front set into an existing façade: open shutter, counter, awning, fascia
+  const shopFront = (f, o, name) => {
+    const w = o.w || 3.4, bh0 = f.b.h || 3.4;
+    const m = M(f.x + f.nx * 0.03, 0, f.z + f.nz * 0.03, yawTo(f.nx, f.nz));
+    const top = Math.min(2.45, bh0 - 0.9);
+    box(w, top, 0.05, '#2b2723', 0, top / 2, 0.02, m);
+    box(w + 0.2, 0.2, 0.14, '#8d8d8d', 0, top + 0.1, 0.06, m);
+    for (const s of [-1, 1]) box(0.14, top + 0.2, 0.16, '#cfc7b6', s * (w / 2 + 0.07), (top + 0.2) / 2, 0.06, m);
+    box(w - 0.3, 0.95, 0.45, o.counter || '#b98a55', 0, 0.475, 0.3, m);
+    box(w - 0.2, 0.05, 0.55, '#d9d2c3', 0, 0.97, 0.3, m);
+    awning(w + 0.3, top + 0.25, 0.1, 0.9, o.awning || [o.bg || '#c0392b', '#f4efe6'], m);
+    const it = fascia(o, name), bw = Math.min(w + 0.6, 4.2), bh = (bw * it.h) / it.w;
+    const y = Math.min(top + 0.45 + bh / 2, bh0 - bh / 2 - 0.1);
+    box(bw + 0.08, bh + 0.08, 0.06, '#2b2b2b', 0, y, 0.06, m);
+    board(it, bw, bh, M(0, y, 0.1).premultiply(m));
+    tube(w - 0.6, top - 0.05, 0.12, m);
+    const cx = f.x + f.nx * 0.5, cz = f.z + f.nz * 0.5;
+    collider(cx, cz, 0.5); claim(cx, cz, w * 0.55);
+  };
+  // find a façade of `bld` (or any building) near (x, z) with free ground in front; slide along the wall if needed
+  const frontSpot = (x, z, bld, w, { road = true } = {}) => {
+    const f = facade(x, z, 30, bld ? (b) => b === bld : null);
+    if (!f) return null;
+    for (const o of [0, 2.5, -2.5, 5, -5, 8, -8, 12, -12]) {
+      const t = f.t * f.L + o; if (t < w / 2 + 0.3 || t > f.L - w / 2 - 0.3) continue;
+      const wx = f.x + f.ax * o, wz = f.z + f.az * o;
+      if (isFree(wx + f.nx * 1.0, wz + f.nz * 1.0, 0.6, { road: false }) && (!road || roadClear(wx + f.nx * 1.0, wz + f.nz * 1.0, 0.4))) return { ...f, x: wx, z: wz };
+    }
+    return null;
+  };
+  // a little service cabin: door, window, flat roof, fascia
+  const cabin = (x, z, fx, fz, o, name) => {
+    const w = o.w || 3.2, d = 2.6, h = 2.7;
+    const m = M(x, 0, z, yawTo(fx, fz));
+    box(w + 0.3, 0.15, d + 0.3, '#a9a397', 0, 0.075, 0, m);
+    box(w, h, d, o.wall || '#ece6da', 0, h / 2, 0, m);
+    box(w + 0.4, 0.16, d + 0.4, '#b9b2a4', 0, h + 0.08, 0, m);
+    box(0.95, 2.05, 0.05, '#4a5866', -w / 2 + 0.8, 1.03, d / 2 + 0.01, m);
+    box(Math.max(0.8, w - 2.1), 1.0, 0.05, '#3c5b75', 0.55, 1.5, d / 2 + 0.01, m);
+    box(0.55, 0.4, 0.3, '#f4f4f0', w / 2 - 0.5, h - 0.45, -d / 2 - 0.15, m); // AC unit at the back
+    const it = fascia(o, name), bw = Math.min(w, 4.2), bh = (bw * it.h) / it.w;
+    box(bw + 0.08, bh + 0.08, 0.06, '#2b2b2b', 0, h + 0.2 + bh / 2, d / 2 - 0.1, m);
+    board(it, bw, bh, M(0, h + 0.2 + bh / 2, d / 2 - 0.065).premultiply(m));
+    tube(1.2, 2.25, d / 2 + 0.04, m);
+    collider(x, z, Math.max(w, d) * 0.55); claim(x, z, Math.max(w, d) * 0.75);
+  };
+  // the sugarcane-juice cart: crusher with a big flywheel, a bundle of cane, an umbrella
+  const caneCart = (x, z, fx, fz, o, name) => {
+    const m = M(x, 0, z, yawTo(fx, fz));
+    box(2.0, 0.12, 1.1, '#3f6fa8', 0, 0.85, 0, m);
+    box(2.0, 0.55, 1.1, '#2f5d91', 0, 0.55, 0, m);
+    for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.33, 0.33, 0.08, 14).rotateZ(Math.PI / 2).translate(s * 1.06, 0.33, 0.15), '#2b2b2b', m);
+    box(0.08, 0.6, 0.08, '#555', 0, 0.3, -0.45, m);
+    box(0.6, 0.55, 0.5, '#7d8288', -0.4, 1.18, 0, m); // crusher body
+    for (const s of [-0.12, 0.12]) add(new THREE.CylinderGeometry(0.1, 0.1, 0.55, 10).rotateX(Math.PI / 2).translate(-0.4, 1.2 + s, 0), '#b8bdc2', m);
+    add(new THREE.TorusGeometry(0.42, 0.04, 5, 16).rotateY(Math.PI / 2).translate(-0.74, 1.3, 0), '#c62828', m); // flywheel
+    for (let k = 0; k < 4; k++) rod([-0.74, 1.3, 0], [-0.74, 1.3 + Math.cos(k * 1.57) * 0.4, Math.sin(k * 1.57) * 0.4], 0.02, '#c62828', m);
+    box(0.5, 0.3, 0.5, '#e8e2d2', 0.5, 1.06, 0.1, m); // glasses tray
+    for (let k = 0; k < 9; k++) rod([0.95 + (k % 3) * 0.06, 0.15, -0.4 + Math.floor(k / 3) * 0.06], [0.75 + (k % 3) * 0.05, 2.0 + (k % 2) * 0.15, -0.55 + Math.floor(k / 3) * 0.05], 0.025, k % 2 ? '#9db04a' : '#c9b65a', m);
+    rod([0.2, 0.9, 0.3], [0.2, 2.6, 0.3], 0.03, '#888', m);
+    add(new THREE.ConeGeometry(1.3, 0.5, 10, 1, true).translate(0.2, 2.75, 0.3), '#f2c14e', m);
+    const it = fascia(o, name), bw = 1.9, bh = (bw * it.h) / it.w;
+    board(it, bw, bh, M(0, 0.6, 0.56).premultiply(m));
+    collider(x, z, 1.1); claim(x, z, 1.6);
+  };
+  // a cycle-rent stand: rail, a row of cycles, a sign on two posts
+  const bikeGeo = (() => {
+    const parts = [];
+    const wheel = (zc) => parts.push(paint(new THREE.TorusGeometry(0.33, 0.025, 4, 14).rotateY(Math.PI / 2).translate(0, 0.35, zc), '#1d1d1d'));
+    wheel(-0.52); wheel(0.52);
+    const bar2 = (a, b2, rad, col) => { _d.set(b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]); const L = _d.length(); _d.normalize(); const g = new THREE.CylinderGeometry(rad, rad, L, 4).translate(0, L / 2, 0); g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...a), new THREE.Quaternion().setFromUnitVectors(_up, _d), new THREE.Vector3(1, 1, 1))); parts.push(paint(g, col)); };
+    const F = '#2a6fb5';
+    bar2([0, 0.35, -0.52], [0, 0.85, -0.12], 0.022, F); bar2([0, 0.35, -0.52], [0, 0.45, 0.05], 0.022, F);
+    bar2([0, 0.45, 0.05], [0, 0.85, -0.12], 0.022, F); bar2([0, 0.85, -0.12], [0, 0.88, 0.38], 0.022, F);
+    bar2([0, 0.45, 0.05], [0, 0.88, 0.38], 0.022, F); bar2([0, 0.35, 0.52], [0, 1.0, 0.4], 0.022, F);
+    parts.push(paint(new THREE.BoxGeometry(0.1, 0.05, 0.24).translate(0, 0.93, -0.14), '#222'));
+    parts.push(paint(new THREE.BoxGeometry(0.5, 0.03, 0.03).translate(0, 1.0, 0.4), '#333'));
+    return mergeGeometries(parts);
+  })();
+  const cycleStand = (x, z, fx, fz, name) => {
+    const m = M(x, 0, z, yawTo(fx, fz)); // rail runs along local x, cycles point along local z
+    box(6.4, 0.08, 1.8, '#a9a397', 0, 0.04, 0, m);
+    for (const s of [-1, 1]) box(0.06, 0.7, 0.06, '#8d949b', s * 3.0, 0.35, -0.55, m);
+    box(6.1, 0.05, 0.05, '#8d949b', 0, 0.68, -0.55, m);
+    for (let k = 0; k < 7; k++) { if (r() < 0.2) continue; solids.push(bikeGeo.clone().applyMatrix4(M(-2.7 + k * 0.9, 0, -0.1, (r() - 0.5) * 0.08).premultiply(m))); }
+    const it = atlas.item('cyclerent', 420, 110, drawFascia('CYCLE RENT', 'PER HOUR · ID CARD', '#2a8f5a', '#ffffff'));
+    const bw = 1.8, bh = (bw * it.h) / it.w;
+    for (const s of [-1, 1]) box(0.06, 2.3, 0.06, '#59606a', 3.4 + s * 0.85, 1.15, 0.5, m);
+    box(bw + 0.08, bh + 0.08, 0.05, '#1f5e3c', 3.4, 2.05, 0.48, m);
+    board(it, bw, bh, M(3.4, 2.05, 0.51).premultiply(m));
+    board(it, bw, bh, M(3.4, 2.05, 0.45, Math.PI).premultiply(m));
+    for (let k = -2; k <= 2; k++) { const [wx, wz] = [x + Math.cos(yawTo(fx, fz)) * k * 1.4, z - Math.sin(yawTo(fx, fz)) * k * 1.4]; collider(wx, wz, 0.55); }
+    claim(x, z, 3.6);
+  };
+  // a numbered gate: two cream pillars with navy bands, a beam, the map-style VIT / GATE board both sides, a booth
+  const gateArch = (cx, cz, ax, az, half, num, sub) => {
+    const m = M(cx, 0, cz, Math.atan2(az, -ax) + Math.PI); // local +x along the gate line
+    const STONE = '#efe4cc', NAVY = '#243252';
+    for (const s of [-1, 1]) {
+      const px = s * (half + 0.45);
+      box(1.2, 0.3, 1.2, '#cfc3aa', px, 0.15, 0, m);
+      box(0.9, 5.2, 0.9, STONE, px, 2.75, 0, m);
+      box(0.94, 1.6, 0.94, NAVY, px, 2.2, 0, m);
+      box(1.1, 0.22, 1.1, '#e2d4b6', px, 5.4, 0, m);
+      collider(cx + ax * px, cz + az * px, 0.65);
+    }
+    box(2 * half + 1.8, 0.7, 0.8, STONE, 0, 4.95, 0, m);
+    for (const f of [-1, 1]) box(2 * half + 0.3, 0.12, 0.06, '#e8bd55', 0, 4.68, f * 0.42, m);
+    const it = atlas.item('gatesign-' + num + (sub || ''), 360, 240, drawGateSign(num, sub));
+    const bw = Math.min(3.0, 2 * half + 0.6), bh = (bw * it.h) / it.w;
+    box(bw + 0.14, bh + 0.14, 0.18, '#1b2f57', 0, 5.3 + bh / 2, 0, m);
+    board(it, bw, bh, M(0, 5.3 + bh / 2, 0.1).premultiply(m));
+    board(it, bw, bh, M(0, 5.3 + bh / 2, -0.1, Math.PI).premultiply(m));
+    for (const f of [-1, 1]) glow(new THREE.PlaneGeometry(2 * half, 0.07).rotateX(f * Math.PI / 2).translate(0, 4.59, 0), '#fff1cf', m);
+    // the guard's booth just inside, on whichever side has room
+    for (const s of [1, -1]) for (const zs of [-1, 1]) {
+      const lx = s * (half + 2.4), lz = zs * 2.2;
+      const wx = cx + ax * lx - az * lz, wz = cz + az * lx + ax * lz;
+      if (!isFree(wx, wz, 1.2) || !data.boundary.some((B) => pointInPoly(wx, wz, B))) continue;
+      const bm = M(lx, 0, lz).premultiply(m);
+      box(1.8, 2.4, 1.8, '#f1ece2', 0, 1.2, 0, bm); box(1.85, 0.8, 1.85, '#7b3b2b', 0, 0.4, 0, bm);
+      box(1.3, 0.7, 0.04, '#3c5b75', 0, 1.6, -zs * 0.91, bm); box(2.2, 0.16, 2.2, '#d8cfbf', 0, 2.48, 0, bm);
+      collider(wx, wz, 1.2); claim(wx, wz, 1.6);
+      return;
+    }
+  };
+  // a single-storey shop on the kerb outside the walls
+  const kerbShop = (x, z, fx, fz, o, name) => {
+    const w = o.w || 7.4, d = 6, h = 3.7;
+    const m = M(x, 0, z, yawTo(fx, fz));
+    const wall = o.wall || ['#efe2c3', '#e9dcc4', '#efd9cf', '#e4e2d6'][hashStr(name) % 4];
+    box(w, h, d, wall, 0, h / 2, 0, m);
+    box(w + 0.2, 0.5, d + 0.2, '#d8cfbf', 0, h + 0.25, 0, m); // parapet
+    box(w - 0.8, 2.6, 0.05, '#2b2723', 0, 1.3, d / 2 + 0.02, m);
+    box(w - 0.6, 0.22, 0.14, '#8d8d8d', 0, 2.72, d / 2 + 0.07, m);
+    box(w - 1.2, 0.9, 0.45, '#b98a55', 0, 0.45, d / 2 + 0.25, m);
+    awning(w - 0.4, 2.95, d / 2 + 0.1, 1.1, o.awning || [o.bg || '#c0392b', '#f4efe6'], m);
+    const it = fascia(o, name), bw = w - 0.6, bh = Math.min(1.1, (bw * it.h) / it.w);
+    box(bw + 0.1, bh + 0.1, 0.06, '#2b2b2b', 0, h - 0.1 - bh / 2 + 0.55, d / 2 + 0.05, m);
+    board(it, bw, bh, M(0, h - 0.1 - bh / 2 + 0.55, d / 2 + 0.09).premultiply(m));
+    tube(w - 1.6, 2.6, d / 2 + 0.16, m);
+    for (let k = -1; k <= 1; k++) collider(x + Math.cos(yawTo(fx, fz)) * k * w / 3, z - Math.sin(yawTo(fx, fz)) * k * w / 3, Math.min(3, d / 2));
+    claim(x, z, w * 0.6);
+  };
+  // a standing board facing the nearest road
+  const standSign = (x, z, o, name, wide = 2.2) => {
+    const [fx, fz] = faceRoad(x, z);
+    const it = fascia(o, name);
+    standBoard(x, z, fx, fz, it, wide, (wide * it.h) / it.w, { legH: 1.1, frame: '#2a2a2a' });
+  };
+
+  const placedX = {};
+  for (const e of EXTRA_PLACES) {
+    const o = e.model || {}; let pos = null;
+    try {
+      if (o.type === 'kiosk' || o.type === 'cabin' || o.type === 'cart') {
+        pos = freeNear(e.x, e.z, o.type === 'cart' ? 1.4 : 2.1, 14);
+        if (!pos) continue;
+        const [fx, fz] = faceRoad(pos[0], pos[1]);
+        (o.type === 'kiosk' ? kiosk : o.type === 'cabin' ? cabin : caneCart)(pos[0], pos[1], fx, fz, o, e.name);
+      } else if (o.type === 'front') {
+        const bld = o.on ? byName(o.on) : null;
+        const f = frontSpot(e.x, e.z, bld, o.w || 3.4);
+        if (f) { shopFront(f, o, e.name); pos = [f.x, f.z]; }
+        else { pos = freeNear(e.x, e.z, 2.1, 12); if (!pos) continue; const [fx, fz] = faceRoad(pos[0], pos[1]); kiosk(pos[0], pos[1], fx, fz, o, e.name); }
+      } else if (o.type === 'cycles') {
+        pos = freeNear(e.x, e.z, 3.4, 12); if (!pos) continue;
+        const rd = nearestRoad(pos[0], pos[1], 30);
+        cycleStand(pos[0], pos[1], rd ? -rd.dz : 0, rd ? rd.dx : 1, e.name);
+      } else if (o.type === 'gate') {
+        const [dx, dz] = o.dir, L = Math.hypot(dx, dz);
+        gateArch(e.x, e.z, -dz / L, dx / L, o.half || 3.4, o.num, o.sub); pos = [e.x, e.z];
+      } else if (o.type === 'sign') {
+        pos = freeNear(e.x, e.z, 1.0, 12); if (!pos) continue;
+        standSign(pos[0], pos[1], o, e.name);
+      } else if (o.type === 'shop') {
+        kerbShop(e.x, e.z, o.face[0], o.face[1], o, e.name); pos = [e.x, e.z];
+      } else if (o.type === 'busstand') {
+        const [fx, fz] = o.face, m = M(e.x, 0, e.z, yawTo(fx, fz));
+        box(6.4, 0.18, 2.4, '#b9b2a4', 0, 0.09, 0, m);
+        for (const s of [-1, 1]) for (const zz of [-0.9, 0.9]) box(0.1, 2.7, 0.1, '#5d6670', s * 3.0, 1.35, zz, m);
+        box(6.6, 0.12, 2.6, '#1f5fa8', 0, 2.76, 0, m);
+        box(6.0, 1.6, 0.05, '#cfe1ee', 0, 1.35, -1.0, m);
+        box(5.6, 0.08, 0.42, '#8a5a3a', 0, 0.5, -0.6, m); for (const s of [-2.4, 0, 2.4]) box(0.08, 0.45, 0.35, '#5d6670', s, 0.25, -0.6, m);
+        const it = atlas.item('busstand', 512, 110, drawFascia('BUS STAND', 'VIT · KATPADI ROAD', '#14427a', '#ffffff'));
+        board(it, 3.4, (3.4 * it.h) / it.w, M(0, 3.15, 1.31).premultiply(m));
+        box(3.48, (3.4 * it.h) / it.w + 0.08, 0.06, '#0e2f57', 0, 3.15, 1.26, m);
+        glow(new THREE.PlaneGeometry(5.4, 0.07).rotateX(Math.PI / 2).translate(0, 2.69, 0.2), '#fff6dc', m);
+        for (const s of [-1, 1]) collider(e.x + Math.cos(yawTo(fx, fz)) * s * 2.2, e.z - Math.sin(yawTo(fx, fz)) * s * 2.2, 0.8);
+        claim(e.x, e.z, 3.4); pos = [e.x, e.z];
+      } else if (o.type === 'mamu') {
+        // the roll shop and the tea stall either side of the lane mouth, facing Katpadi Road and the gate
+        const [lx, lz] = o.lane;
+        const spots = [[e.x - 3, e.z - 11, { board: 'ROLL SHOP', sub: 'CHICKEN ROLL · EGG ROLL', bg: '#c0392b', fg: '#ffffff' }], [e.x + 11, e.z - 9, { board: 'TEA STALL', sub: 'CHAI · BUN · SAMOSA', bg: '#f2b632', fg: '#3a1f0b' }]];
+        for (const [sx, sz, so] of spots) {
+          const p = freeNear(sx, sz, 1.6, 7, { road: false });
+          if (!p || !roadClear(p[0], p[1], 1.4)) continue;
+          const rd = nearestRoad(p[0], p[1], 20, (rr) => rr.type !== 'primary');
+          const [fx, fz] = rd && rd.d > 0.5 ? [rd.fx, rd.fz] : [lz, -lx];
+          kiosk(p[0], p[1], fx, fz, { ...so, w: 2.6, d: 2.0 }, so.board); at('mamu', p[0], p[1]);
+        }
+        pos = [e.x, e.z];
+      }
+    } catch (err) { console.warn('details: extra place', e.name, err); }
+    if (pos) { count('extraPlaces'); placedX[e.id] = pos.map(Math.round); }
+    else if (o.type && o.type !== 'none') console.info('details: no room for', e.name);
+  }
+
+  // ---- boards for the OSM areas the map names (KC Lawn, the induction venue, Woodys Parking)
+  const AREA_BOARDS = [
+    ['Kalpana Chawla Ground', { board: 'KC LAWN', sub: 'KALPANA CHAWLA GROUND', bg: '#1f5e3c', fg: '#ffffff' }],
+    ['SJT Ground', { board: 'SJT GROUND', sub: 'INDUCTION VENUE', bg: '#3f9c35', fg: '#ffffff' }],
+    ['Woodys', { board: 'WOODYS PARKING', sub: 'P · RIVIERA & graVITas FOOD STALLS', bg: '#14427a', fg: '#ffffff' }],
+  ];
+  for (const [an, o] of AREA_BOARDS) {
+    const a = data.areas.find((q) => q.name === an && !q.outside); if (!a) continue;
+    // the stretch of the edge closest to a proper road, stepped 2 m inside
+    let best = null;
+    for (let i = 0; i < a.pts.length; i++) {
+      const p = a.pts[i], q = a.pts[(i + 1) % a.pts.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      for (let s = 1; s < L - 1; s += 3) {
+        const x = p[0] + ((q[0] - p[0]) * s) / L, z = p[1] + ((q[1] - p[1]) * s) / L;
+        const ix = x + (a.c[0] - x) / Math.hypot(a.c[0] - x, a.c[1] - z) * 2.2, iz = z + (a.c[1] - z) / Math.hypot(a.c[0] - x, a.c[1] - z) * 2.2;
+        const rd = nearestRoad(ix, iz, 25, (rr) => rr.type === 'footway' || rr.type === 'steps');
+        if (!rd || !isFree(ix, iz, 1.2)) continue;
+        if (!best || rd.d < best.d) best = { x: ix, z: iz, d: rd.d, fx: rd.fx, fz: rd.fz };
+      }
+    }
+    if (!best) continue;
+    const it = fascia(o, an);
+    standBoard(best.x, best.z, best.fx, best.fz, it, 2.6, (2.6 * it.h) / it.w, { legH: 1.0, frame: '#2a2a2a' });
+    count('areaBoards'); at('areaBoard', best.x, best.z);
+    if (an === 'Woodys') {
+      // fest-stall skeletons stacked along the lot's far edge, waiting for February
+      const R2 = a.pts; let ex = null;
+      for (let i = 0; i < R2.length; i++) { const p = R2[i], q = R2[(i + 1) % R2.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L > 40 && (!ex || L > ex.L)) ex = { p, q, L }; }
+      if (ex) {
+        const dx = (ex.q[0] - ex.p[0]) / ex.L, dz = (ex.q[1] - ex.p[1]) / ex.L;
+        let nx = -dz, nz = dx; if (!pointInPoly((ex.p[0] + ex.q[0]) / 2 + nx * 3, (ex.p[1] + ex.q[1]) / 2 + nz * 3, R2)) { nx = -nx; nz = -nz; }
+        let n = 0;
+        for (let s = 8; s < ex.L - 8 && n < 6; s += 9) {
+          const x = ex.p[0] + dx * s + nx * 2.4, z = ex.p[1] + dz * s + nz * 2.4;
+          if (!isFree(x, z, 1.8)) continue;
+          const m = M(x, 0, z, yawTo(nx, nz));
+          for (const [ux, uz] of [[-1.5, -1.2], [1.5, -1.2], [-1.5, 1.2], [1.5, 1.2]]) box(0.06, 2.6, 0.06, '#9aa1a8', ux, 1.3, uz, m);
+          box(3.2, 0.05, 2.6, ['#d6332b', '#1f6fb2', '#f2b632', '#2a8f5a'][n % 4], 0, 2.62, 0, m);
+          box(3.0, 0.8, 0.9, '#e9e3d6', 0, 0.4, 0.8, m);
+          collider(x, z, 1.4); claim(x, z, 2); n++; count('festStalls');
+        }
+      }
+    }
+  }
+
+  // ---- subway signs at the tunnel mouths (S1 PRP/SJT, S2 TT, S3 Main) — the railway itself is railway.js
+  const SUBWAYS = [['Main Subway', 'S3', 'MAIN SUBWAY'], ['TT Subway', 'S2', 'TT SUBWAY'], ['PRP/SJT Subway', 'S1', 'PRP / SJT SUBWAY']];
+  const drawSubway = (code, name) => (x, W, H) => {
+    x.fillStyle = '#12305e'; x.fillRect(0, 0, W, H);
+    x.fillStyle = '#ffffff'; x.beginPath(); x.arc(H / 2, H / 2, H * 0.36, 0, 7); x.fill();
+    fit(x, code, H / 2, H / 2 + 2, H * 0.6, `800 ${Math.round(H * 0.36)}px ${SANS}`, '#12305e');
+    fit(x, name, (W + H) / 2, H * 0.4, W - H - 20, `800 ${Math.round(H * 0.3)}px ${SANS}`, '#ffffff');
+    fit(x, 'TO THE OTHER SIDE OF THE TRACKS', (W + H) / 2, H * 0.74, W - H - 20, `600 ${Math.round(H * 0.15)}px ${SANS}`, '#c9d6ea');
+  };
+  for (const [rn, code, label] of SUBWAYS) {
+    const tun = data.roads.filter((rd) => rd.name === rn && rd.tunnel);
+    if (!tun.length) continue;
+    const it = atlas.item('subway-' + code, 420, 120, drawSubway(code, label));
+    const ends = [];
+    for (const rd of tun) for (const k of [0, rd.pts.length - 1]) {
+      const p = rd.pts[k], q = rd.pts[k ? k - 1 : 1], L = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1;
+      if (ends.some((e2) => Math.hypot(e2[0] - p[0], e2[1] - p[1]) < 8)) continue;
+      ends.push([p[0], p[1], (p[0] - q[0]) / L, (p[1] - q[1]) / L, rd.w]);
+    }
+    for (const [px, pz, ox, oz, w] of ends) {
+      let done = false;
+      for (const lat of [1.0, 3.5, 6]) for (const along of [6, 9, 12, 4]) for (const s of [1, -1]) {
+        if (done) break;
+        const x = px + ox * along - oz * s * (w / 2 + lat), z = pz + oz * along + ox * s * (w / 2 + lat);
+        if (!isFree(x, z, 0.5) || nearRail(x, z, 6)) continue;
+        standBoard(x, z, ox, oz, it, 1.6, (1.6 * it.h) / it.w, { legH: 1.5, frame: '#1b2433' });
+        count('subwaySigns'); at('subway', x, z); done = true;
+      }
+    }
+  }
+  if (window.__vit) window.__vit.extraPlaces = placedX; else window.__vitExtra = placedX;
+
 
   // =============================================================== build meshes
   const out = [];

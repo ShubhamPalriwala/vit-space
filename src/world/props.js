@@ -1013,6 +1013,9 @@ export default async function props(ctx) {
 
   // ================================================================ 8. compound walls
   const wallGeos = [];
+  // openings in the compound wall that the OSM wall line doesn't know about: the pedestrian gap beside the Main Gate
+  // that leads to the face-scan turnstiles (landmarks.js builds the pavilion behind it)
+  const WALL_GAPS = [[-443.2, 413.1, 2.7], [-42, 515, 2.3]]; // + Gate 3A (details.js draws its arch)
   function wallLine(pts, H, { pillars = 3.2, gapRoads = true } = {}) {
     for (let i = 1; i < pts.length; i++) {
       const a = pts[i - 1], b = pts[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -1021,7 +1024,7 @@ export default async function props(ctx) {
       const n = Math.max(1, Math.ceil(L / 0.5)), ok = [];
       for (let k = 0; k <= n; k++) {
         const x = a[0] + dx * (L * k / n), z = a[1] + dz * (L * k / n);
-        ok.push(!inBuilding(x, z, 0.2) && !(gapRoads && onRoad(x, z, 0.9, true)) && !inWater(x, z));
+        ok.push(!inBuilding(x, z, 0.2) && !(gapRoads && onRoad(x, z, 0.9, true)) && !inWater(x, z) && !WALL_GAPS.some(([gx, gz, gr]) => Math.hypot(x - gx, z - gz) < gr));
       }
       let k0 = -1;
       const flush = (k1) => {

@@ -4,7 +4,7 @@ import { Grid, bbox, pointInPoly, closestOnSeg, distToPolyline } from './geo.js'
 import { buildGround, groundExtent } from './ground.js';
 import { buildBuildings } from './buildings.js';
 import { buildVegetation } from './vegetation.js';
-import { AREA_NOTES, PLACES } from '../data/places.js';
+import { AREA_NOTES, PLACES, EXTRA_PLACES, AREA_NAMES } from '../data/places.js';
 
 export class World {
   constructor(data, scene, opts = {}) {
@@ -65,9 +65,10 @@ export class World {
       const m = b.meta || {};
       out.push({ id: b.id, name: b.display, short: m.short, cat: m.cat || (b.kind === 'dormitory' ? 'hostel' : 'other'), desc: m.desc || '', x: b.c[0], z: b.c[1], b, alt: m.alt || b.alt });
     }
-    for (const a of this.data.areas) if (a.name && !a.outside) out.push({ id: 'a' + a.name, name: a.name, cat: a.kind === 'pitch' || a.kind === 'track' || a.kind === 'pool' ? 'sports' : 'landmark', desc: AREA_NOTES[a.name] || '', x: a.c[0], z: a.c[1], area: a });
+    for (const a of this.data.areas) if (a.name && !a.outside) out.push({ id: 'a' + a.name, name: AREA_NAMES[a.name] || a.name, cat: a.kind === 'pitch' || a.kind === 'track' || a.kind === 'pool' ? 'sports' : 'landmark', desc: AREA_NOTES[a.name] || '', x: a.c[0], z: a.c[1], area: a });
     for (const p of this.data.pois) if (p.name && !/^(VIT|security point)/i.test(p.name)) out.push({ id: 'p' + p.name + p.x, name: p.name, cat: ['fast_food', 'restaurant', 'cafe', 'ice_cream', 'pastry', 'vending_machine'].includes(p.kind) ? 'food' : p.kind === 'fountain' || p.kind === 'artwork' ? 'landmark' : 'services', desc: AREA_NOTES[p.name] || '', x: p.x, z: p.z, poi: p });
     // de-duplicate same names close together
+    for (const e of EXTRA_PLACES) out.push({ id: e.id, name: e.name, short: e.short, alt: e.alt, cat: e.cat, desc: e.desc, x: e.x, z: e.z, extra: e, outside: !!e.outside });
     const seen = [];
     return out.filter((p) => { if (seen.some((s) => s.name === p.name && Math.hypot(s.x - p.x, s.z - p.z) < 60)) return false; seen.push(p); return true; });
   }
@@ -87,7 +88,7 @@ export class World {
       if (d < nd) { nd = d; near = p.name; }
     }
     if (near) return near;
-    for (const a of this.data.areas) if (a.name && !a.outside && pointInPoly(x, z, a.pts)) return a.name;
+    for (const a of this.data.areas) if (a.name && !a.outside && pointInPoly(x, z, a.pts)) return AREA_NAMES[a.name] || a.name;
     let best = null, bd = 30;
     for (const rd of this.roadGrid.query(x, z, 30)) if (rd.name) { const d = distToPolyline(x, z, rd.pts); if (d < bd) { bd = d; best = rd.name; } }
     if (best) return best;

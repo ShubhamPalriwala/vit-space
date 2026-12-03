@@ -1,11 +1,13 @@
 // Hero landmarks that make the campus read as VIT: the Main Gate arch on Katpadi Road, the gate and TT fountains,
 // the Thiruvalluvar statue, the national flag, stadium galleries + floodlights + helipads, the Ruby Tower site with
-// its tower crane, VIT Lake's jetty and birds, SJT's glass crown, Anna Auditorium's vault and the big "VIT" letters.
+// its tower crane, VIT Lake's railing, aerator fountains and birds (the lake is closed now), the Main Gate's face-scan
+// turnstiles, SJT's glass crown, Anna Auditorium's vault, the big "VIT" letters and the hill temple beyond the stadium.
 // Everything static is merged per site and coloured with vertex colours, so each site costs only a few draw calls.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { textTex } from './textures.js';
 import { pointInPoly, distToPolyline, minRect, rng, Grid } from './geo.js';
+import { EXTRA_PLACES } from '../data/places.js';
 
 // ---------------------------------------------------------------- shared uniforms & materials
 const U = { glow: { value: 0 }, time: { value: 0 }, night: { value: 0 } };
@@ -329,16 +331,52 @@ export default async function landmarks(ctx) {
       k.box(5.5, 0.12, 0.1, 0, cy0 + 0.42, f * 0.86, GOLD, 'lit');
     }
     k.ball(0.35, 0, cy0 + crestH + 1.55, 0, GOLD, 'lit', 1, 1.3, 1);
-    // short compound-wall returns either side with a grille top
+    // short compound-wall returns either side with a grille top; the east return has the pedestrian opening that
+    // leads to the face-scan turnstiles ("biometrics" on the official campus map, just east of the gate)
+    const GAP = [span + 3.4, span + 8.4];
     for (const s of [-1, 1]) {
-      const x0 = s * (span + 1.6), x1 = s * (span + 13);
-      const mx = (x0 + x1) / 2, L = Math.abs(x1 - x0);
-      k.box(L, 1.4, 0.45, mx, 0.7, 0, STONE2);
-      k.box(L + 0.2, 0.12, 0.6, mx, 1.46, 0, GRAN);
-      for (let x = Math.min(x0, x1) + 0.2; x < Math.max(x0, x1); x += 0.35) k.box(0.05, 1.0, 0.05, x, 2.0, 0, '#2a2f38', 'metal');
-      k.box(L, 0.07, 0.07, mx, 2.5, 0, '#2a2f38', 'metal');
-      for (let x = Math.min(x0, x1) + 2.5; x < Math.max(x0, x1); x += 5) { k.box(0.6, 2.8, 0.6, x, 1.4, 0, STONE); }
-      for (let t = 0; t <= 1; t += 0.12) { const [wx, wz] = k.w(x0 + (x1 - x0) * t, 0); col(wx, wz, 0.5); }
+      const runs = s > 0 ? [[span + 1.6, GAP[0]], [GAP[1], span + 13]] : [[span + 1.6, span + 13]];
+      for (const [a0, a1] of runs) {
+        const x0 = s * a0, x1 = s * a1;
+        const mx = (x0 + x1) / 2, L = Math.abs(x1 - x0);
+        k.box(L, 1.4, 0.45, mx, 0.7, 0, STONE2);
+        k.box(L + 0.2, 0.12, 0.6, mx, 1.46, 0, GRAN);
+        for (let x = Math.min(x0, x1) + 0.2; x < Math.max(x0, x1); x += 0.35) k.box(0.05, 1.0, 0.05, x, 2.0, 0, '#2a2f38', 'metal');
+        k.box(L, 0.07, 0.07, mx, 2.5, 0, '#2a2f38', 'metal');
+        for (let x = Math.min(x0, x1) + 2.5; x < Math.max(x0, x1); x += 5) { k.box(0.6, 2.8, 0.6, x, 1.4, 0, STONE); }
+        if (L < 3) for (const x of [x0, x1]) k.box(0.6, 2.8, 0.6, x, 1.4, 0, STONE);
+        for (let t = 0; t <= 1; t += Math.min(0.5, 1.2 / L)) { const [wx, wz] = k.w(x0 + (x1 - x0) * t, 0); col(wx, wz, 0.5); }
+      }
+    }
+    // biometric turnstile pavilion behind the opening: three lanes, tripod turnstiles, a face-scan tablet per lane
+    {
+      const cx = (GAP[0] + GAP[1]) / 2, cz = -3.8, PW = GAP[1] - GAP[0] + 0.6, PD = 6.4, PH = 3.3;
+      const STEEL = '#c9ccd1';
+      k.box(PW + 0.4, 0.1, PD + 0.6, cx, 0.05, cz, '#b9b2a4');
+      for (const ux of [-1, 1]) for (const uz of [-1, 1]) { k.box(0.16, PH, 0.16, cx + ux * PW / 2, PH / 2, cz + uz * PD / 2, '#5d6670', 'metal'); const [wx, wz] = k.w(cx + ux * PW / 2, cz + uz * PD / 2); col(wx, wz, 0.2); }
+      k.box(PW + 0.8, 0.22, PD + 0.8, cx, PH + 0.11, cz, '#e9ecef', 'metal');
+      for (const f of [-1, 1]) k.box(PW + 0.8, 0.62, 0.1, cx, PH - 0.1, cz + f * (PD / 2 + 0.42), GRAN);
+      for (let i = 0; i < 3; i++) k.box(0.9, 0.06, 0.4, cx - PW / 3 + i * PW / 3, PH - 0.02, cz, '#fff3d0', 'lit');
+      const lanes = 3, lw = (GAP[1] - GAP[0]) / lanes;
+      for (let i = 0; i <= lanes; i++) {
+        const xd = GAP[0] + i * lw;
+        // housing (the wall of each lane) with a face-scan tablet looking at whoever walks up from the road
+        k.box(0.3, 1.0, 1.3, xd, 0.5, cz, STEEL, 'metal');
+        k.box(0.34, 0.06, 1.34, xd, 1.02, cz, '#9aa0a6', 'metal');
+        for (const zz of [cz - 1.6, cz + 1.6]) k.box(0.06, 1.0, 1.9, xd, 0.5, zz, '#a9cfe0', 'glass');
+        const [w1x, w1z] = k.w(xd, cz - 0.4), [w2x, w2z] = k.w(xd, cz + 0.4); col(w1x, w1z, 0.22); col(w2x, w2z, 0.22);
+        if (i < lanes) {
+          for (let a = 0; a < 3; a++) { const ang = (a / 3) * Math.PI * 2 + 0.4; k.bar([xd + 0.15, 0.92, cz], [xd + 0.15 + 0.55, 0.92 + Math.cos(ang) * 0.12, cz + Math.sin(ang) * 0.5], 0.025, STEEL, 'metal', 5); }
+          k.box(0.04, 0.5, 0.04, xd + 0.08, 1.27, cz + 0.62, '#2b2b2b', 'metal');
+          k.box(0.26, 0.34, 0.05, xd + 0.08, 1.62, cz + 0.62, '#1d2430', 'metal', 0.35);
+          k.box(0.2, 0.26, 0.012, xd + 0.08 + 0.015, 1.62, cz + 0.65, '#5fd3ff', 'lit', 0.35);
+          k.box(0.06, 0.06, 0.012, xd + 0.08 + 0.015, 1.83, cz + 0.65, '#7dff9a', 'lit', 0.35);
+        }
+      }
+      const bt = textTex('BIOMETRIC ENTRY', { font: '800 84px "DM Sans", system-ui, sans-serif', color: '#ffffff', sub: 'FACE SCAN  ·  ONE AT A TIME  ·  ID CARD VISIBLE', subColor: '#f2c14e', h: 110, pad: 20 });
+      const bm = textMat(bt.tex, '#ffffff'); textMats.push(Object.assign(bm, { _k: 0.9 }));
+      const tw2 = PW + 0.2, th2 = Math.min(0.56, tw2 / bt.aspect);
+      root.add(new THREE.Mesh(texPlanes(k, Math.min(tw2, 0.56 * bt.aspect), th2, [[cx, PH - 0.1, cz + PD / 2 + 0.48, 0], [cx, PH - 0.1, cz - PD / 2 - 0.48, Math.PI]]), bm));
     }
     // island between the lanes: kerb, lawn, flowers and the security cabin
     k.box(11.8, 0.25, 14.5, 0, 0.125, -5.6, '#c9c2b3');
@@ -368,7 +406,7 @@ export default async function landmarks(ctx) {
       const [wx, wz] = k.w(px, z); col(wx, wz, 0.4);
     }
     // flower beds hugging the pillars on the campus side
-    for (const s of [-1, 1]) { flowerBed(k, s * (span + 0.2), -3.8, 6, 1.8, R); flowerBed(k, s * (span + 5.6), -1.4, 5, 1.6, R); }
+    for (const s of [-1, 1]) { flowerBed(k, s * (span + 0.2), -3.8, 6, 1.8, R); if (s < 0) flowerBed(k, s * (span + 5.6), -1.4, 5, 1.6, R); else flowerBed(k, span + 10.8, -1.4, 3.6, 1.6, R); }
     // signage text
     const t1 = textTex('VELLORE INSTITUTE OF TECHNOLOGY', { font: '700 112px "DM Serif Display", Georgia, serif', color: '#f5d27c', sub: '(Deemed to be University under section 3 of UGC Act, 1956)', subColor: '#f1e3bd', h: 150, pad: 26 });
     const tw = span * 2 - 4.2, th = tw / t1.aspect;
@@ -860,28 +898,118 @@ export default async function landmarks(ctx) {
     keepPolys.push(fence);
   });
 
-  // =============================================== 8. VIT LAKE: jetty, benches, lotus, egrets, ducks
+  // =============================================== 8. VIT LAKE: perimeter railing, NO ENTRY boards, aerator fountains, the service
+  // boat, benches outside the railing, lotus, egrets, ducks. The lake has been fenced off and closed for years: it is a
+  // recycled-water reservoir now, a view point and nothing else (r/Vit), so the old jetty is gone.
   run('lake', () => {
     const lake = data.areas.find((a) => a.name === 'VIT Lake');
     if (!lake) return;
     const k = new Kit();
     const lp = lake.pts;
-    // jetty off the long north shore near TT
+    // the long north shore near TT (ducks paddle off it, the service boat is moored there)
     let ea = lp[0], eb = lp[1], bl = 0;
     for (let i = 0; i < lp.length; i++) { const a = lp[i], b = lp[(i + 1) % lp.length]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > bl && (a[1] + b[1]) / 2 < lake.c[1]) { bl = L; ea = a; eb = b; } }
     const dx = (eb[0] - ea[0]) / bl, dz = (eb[1] - ea[1]) / bl;
-    let jx = ea[0] + (eb[0] - ea[0]) * 0.45, jz = ea[1] + (eb[1] - ea[1]) * 0.45;
+    const jx = ea[0] + (eb[0] - ea[0]) * 0.45, jz = ea[1] + (eb[1] - ea[1]) * 0.45;
     const into = pointInPoly(jx - dz * 3, jz + dx * 3, lp) ? 1 : -1;
-    k.frame(jx, jz, dx * into, dz * into);
-    const WOOD = '#8a6143', WOOD2 = '#6e4a31', DY = 0.65;
-    for (let z = -3; z < 12; z += 0.5) k.box(2.6, 0.08, 0.44, 0, DY, z + 0.25, z % 1 ? WOOD : '#94694a');
-    k.box(5.4, 0.08, 5.4, 0, DY, 14.7, WOOD);
-    for (let z = -2; z <= 12; z += 2) for (const s of [-1, 1]) { k.cyl(0.1, 0.1, DY + 0.6, 6, s * 1.2, (DY - 0.6) / 2, z, WOOD2); k.box(0.08, 0.9, 0.08, s * 1.25, DY + 0.45, z, WOOD2); }
-    for (const s of [-1, 1]) k.box(0.07, 0.07, 14, s * 1.25, DY + 0.9, 5, WOOD2);
-    for (const [x, z] of [[-2.6, 12], [2.6, 12], [-2.6, 17.4], [2.6, 17.4], [0, 17.4], [-2.6, 14.7], [2.6, 14.7]]) { k.cyl(0.12, 0.12, DY + 0.6, 6, x, (DY - 0.6) / 2, z, WOOD2); k.box(0.08, 0.9, 0.08, x, DY + 0.45, z, WOOD2); }
-    k.box(5.3, 0.07, 0.07, 0, DY + 0.9, 17.4, WOOD2); for (const s of [-1, 1]) k.box(0.07, 0.07, 5.4, s * 2.6, DY + 0.9, 14.7, WOOD2);
-    k.box(1.6, 0.06, 0.45, 0, DY + 0.45, 16.6, WOOD); k.box(1.6, 0.4, 0.06, 0, DY + 0.75, 16.85, WOOD);
-    keepOut.push([...k.w(0, -2), 4]);
+    // ---- the railing, just outside the waterline; it steps in where a path hugs the shore and breaks for buildings
+    k.frame(0, 0, 1, 0);
+    const RAIL = '#2f4a3a';
+    const fenceOK = (x, z) => {
+      for (const rd of world.roadGrid.query(x, z, 12)) if (distToPolyline(x, z, rd.pts) < rd.w / 2 + 0.35) return false;
+      for (const bb of world.buildingGrid.query(x, z, 2)) if (pointInPoly(x, z, bb.pts)) return false;
+      return !world.waters.some((w) => pointInPoly(x, z, w.pts));
+    };
+    const fp = [];
+    for (let i = 0; i < lp.length; i++) {
+      const a = lp[i], b = lp[(i + 1) % lp.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (L < 0.05) continue;
+      let nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
+      if (pointInPoly((a[0] + b[0]) / 2 + nx * 0.5, (a[1] + b[1]) / 2 + nz * 0.5, lp)) { nx = -nx; nz = -nz; }
+      const n = Math.max(1, Math.round(L / 2.6));
+      for (let q = 0; q < n; q++) {
+        const t = q / n, x0 = a[0] + (b[0] - a[0]) * t, z0 = a[1] + (b[1] - a[1]) * t;
+        let pt = null;
+        for (const d of [1.7, 1.1, 0.6]) { const x = x0 + nx * d, z = z0 + nz * d; if (fenceOK(x, z)) { pt = [x, z, nx, nz]; break; } }
+        fp.push(pt);
+      }
+    }
+    let posts = 0;
+    const boards = [];
+    let sinceBoard = 30;
+    for (let i = 0; i < fp.length; i++) {
+      const p = fp[i], q = fp[(i + 1) % fp.length];
+      if (!p) { sinceBoard += 2.6; continue; }
+      k.box(0.09, 1.55, 0.09, p[0], 0.775, p[1], RAIL); posts++;
+      col(p[0], p[1], 0.3);
+      if (!q) continue;
+      const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (L > 4.5) continue;
+      k.bar([p[0], 1.48, p[1]], [q[0], 1.48, q[1]], 0.035, RAIL, 'std', 4);
+      k.bar([p[0], 0.12, p[1]], [q[0], 0.12, q[1]], 0.03, RAIL, 'std', 4);
+      k.put(quad([[p[0], 0.12, p[1]], [q[0], 0.12, q[1]], [q[0], 1.46, q[1]], [p[0], 1.46, p[1]]]), '#3d5a45', 'glass');
+      col((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, 0.45);
+      sinceBoard += L;
+      if (sinceBoard > 55) { boards.push([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, p[2], p[3]]); sinceBoard = 0; }
+    }
+    // NO ENTRY boards hung on the railing, facing the path
+    if (boards.length) {
+      const tex = canvasTex(384, 256, (x, W, H) => {
+        x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H);
+        x.fillStyle = '#c62828'; x.fillRect(0, 0, W, 96); x.fillRect(0, H - 14, W, 14);
+        x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillStyle = '#ffffff'; x.font = '800 64px "DM Sans", system-ui, sans-serif'; x.fillText('NO ENTRY', W / 2, 52);
+        x.fillStyle = '#1d1d1d'; x.font = '800 34px "DM Sans", system-ui, sans-serif'; x.fillText('RESTRICTED AREA', W / 2, 128);
+        x.font = '600 22px "DM Sans", system-ui, sans-serif'; x.fillText('Recycled-water reservoir · keep off', W / 2, 166);
+        x.font = '700 28px "Tamil Sangam MN", "Noto Sans Tamil", "Latha", sans-serif'; x.fillStyle = '#c62828'; x.fillText('அனுமதி இல்லை', W / 2, 208);
+      });
+      const gs = boards.map(([x, z, nx, nz]) => { const g = new THREE.PlaneGeometry(1.05, 0.7); g.rotateY(Math.atan2(nx, nz)); g.translate(x + nx * 0.07, 1.0, z + nz * 0.07); return g; });
+      for (const [x, z, nx, nz] of boards) k.box(1.12, 0.77, 0.04, x + nx * 0.04, 1.0, z + nz * 0.04, '#d8d8d8', 'std', Math.atan2(nx, nz));
+      const bmat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: new THREE.Color('#ffffff'), emissiveMap: tex, emissiveIntensity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      textMats.push(Object.assign(bmat, { _k: 0.35 }));
+      root.add(new THREE.Mesh(mergeGeometries(gs), bmat));
+    }
+    // aerator fountains on floats along the lake's long axis
+    {
+      const Rc = minRect(lp), ca = Math.cos(Rc.ang), sa = Math.sin(Rc.ang);
+      const shoreD = (x, z) => { let d = 1e9; for (let i = 0; i < lp.length; i++) { const a = lp[i], b = lp[(i + 1) % lp.length]; d = Math.min(d, distToPolyline(x, z, [a, b])); } return d; };
+      const jets = new Jets(); let nF = 0;
+      for (const t of [-0.3, 0, 0.3]) {
+        let fx = Rc.cx + ca * Rc.w * t, fz = Rc.cz + sa * Rc.w * t;
+        if (!pointInPoly(fx, fz, lp) || shoreD(fx, fz) < 14) {
+          let ok = false;
+          for (let v = -1; v <= 1 && !ok; v += 0.25) { const x = fx - sa * Rc.h * v * 0.4, z = fz + ca * Rc.h * v * 0.4; if (pointInPoly(x, z, lp) && shoreD(x, z) >= 14) { fx = x; fz = z; ok = true; } }
+          if (!ok) continue;
+        }
+        k.cyl(0.9, 1.0, 0.3, 12, fx, 0.12, fz, '#2f3338');
+        k.cyl(0.14, 0.18, 0.4, 8, fx, 0.4, fz, '#8d949b');
+        { const g = new THREE.RingGeometry(1.0, 2.4, 20); g.rotateX(-Math.PI / 2); g.translate(fx, 0.13, fz); k.put(g, '#cfe6ee', 'glass'); }
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; k.box(0.22, 0.06, 0.22, fx + Math.cos(a) * 0.62, 0.3, fz + Math.sin(a) * 0.62, '#ffe2a8', 'lit'); }
+        // a fat aerator plume: chunky droplets so it reads from across the lake
+        for (let i = 0; i < 160 * quality; i++) { const a = Math.random() * 6.28, sp = 0.4 + Math.random() * 1.5; jets.stream(fx, 0.55, fz, Math.cos(a) * sp, 7.0 + Math.random() * 1.8, Math.sin(a) * sp, 0.1, 1, 3.2); }
+        for (let i = 0; i < 60 * quality; i++) { const a = Math.random() * 6.28, sp = Math.random() * 0.3; jets.stream(fx, 0.55, fz, Math.cos(a) * sp, 9.5 + Math.random() * 1.2, Math.sin(a) * sp, 0.1, 1, 2.6); }
+        (anim.fountainAt ||= []).push([Math.round(fx), Math.round(fz)]);
+        nF++;
+      }
+      if (nF) jetSets.push([jets, Rc.cx, Rc.cz, Math.max(Rc.w, Rc.h) / 2 + 10]);
+      anim.lakeFountains = nF;
+    }
+    // the service boat, moored inside the railing off the north shore
+    {
+      const bx = jx - dz * into * 6, bz = jz + dx * into * 6;
+      if (pointInPoly(bx, bz, lp)) {
+        const bk = new Kit(); bk.frame(bx, bz, dx, dz);
+        bk.box(3.4, 0.5, 1.3, 0, 0.3, 0, '#f2f2ee');
+        bk.box(3.45, 0.12, 1.35, 0, 0.58, 0, '#1f5fa8');
+        { const g = new THREE.CylinderGeometry(0.01, 0.66, 1.0, 4, 1); g.rotateY(Math.PI / 4); g.rotateZ(-Math.PI / 2); g.scale(1, 0.75, 1); g.translate(2.2, 0.36, 0); bk.put(g, '#f2f2ee'); }
+        bk.box(0.3, 0.06, 1.15, 0.4, 0.58, 0, '#8a5a3a'); bk.box(0.3, 0.06, 1.15, -0.9, 0.58, 0, '#8a5a3a');
+        bk.box(0.35, 0.55, 0.3, -1.85, 0.75, 0, '#2b2b2b'); bk.box(0.12, 0.6, 0.12, -1.95, 0.3, 0, '#3a3a3a');
+        bk.box(0.5, 0.3, 0.35, 1.0, 0.75, 0.2, '#e86a1f'); // life jacket heap
+        for (const [key, list] of Object.entries(bk.b)) (k.b[key] ||= []).push(...list);
+        k.bar([bx + dz * into * 5.2, 0, bz - dx * into * 5.2], [bx + dz * into * 5.2, 1.0, bz - dx * into * 5.2], 0.08, '#6e4a31');
+        k.bar([bx + dz * into * 5.2, 0.8, bz - dx * into * 5.2], [bx + dx * 1.7, 0.55, bz + dz * 1.7], 0.015, '#d8c8a0', 'std', 3);
+      }
+    }
     // benches set back from the shore, facing the water, where there's room
     k.frame(0, 0, 1, 0);
     const bench = (x, z, fx, fz) => {
@@ -911,8 +1039,8 @@ export default async function landmarks(ctx) {
     };
     walk((x, z, nx, nz) => {
       if (nb >= 26) return;
-      const bx = x + nx * 3.2, bz = z + nz * 3.2;
-      if (Math.hypot(bx - jx, bz - jz) < 8 || !clearAt(bx, bz, 2.2)) return;
+      const bx = x + nx * 4.3, bz = z + nz * 4.3;
+      if (!clearAt(bx, bz, 2.2)) return;
       bench(bx, bz, -nx, -nz); nb++;
     }, 19);
     // lotus pads and flowers in the shallows
@@ -963,7 +1091,7 @@ export default async function landmarks(ctx) {
       }
     }
     ducks.count = loops.length;
-    anim.lakeInfo = { benches: nb, egrets: ne, ducks: loops.length };
+    anim.lakeInfo = { benches: nb, egrets: ne, ducks: loops.length, railPosts: posts, noEntry: boards.length, fountains: anim.fountainAt };
     anim.ducks = { mesh: ducks, loops, M: new THREE.Matrix4(), Q: new THREE.Quaternion(), P: new THREE.Vector3(), S: new THREE.Vector3(1, 1, 1) };
   });
 
@@ -1049,6 +1177,69 @@ export default async function landmarks(ctx) {
     k.meshes(root);
   });
 
+  // =============================================== 11. HILL TEMPLE behind the Outdoor Stadium, outside the north wall
+  // A small scrubby hill with a little white temple on top, visible from the hostel balconies (r/Vit). Low-poly on
+  // purpose: it is only ever seen from half a kilometre away. A string of bulbs lights the steps at night.
+  run('hill temple', () => {
+    const P = EXTRA_PLACES.find((p) => p.id === 'x-hill-temple'); if (!P) return;
+    const HR = 135, HH = 52, HX = P.x, HZ = P.z;
+    const prof = []; const N = 14;
+    for (let i = 0; i <= N; i++) { const t = i / N; prof.push([HR * (1 - t) + 7 * t, HH * (0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, t * 1.08)))]); }
+    prof.push([0.01, HH]);
+    const hgt = (r) => { const t = Math.max(0, Math.min(1, (HR - r) / (HR - 7))); return HH * (0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, t * 1.08))); };
+    const g0 = new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r, h)), 28).toNonIndexed();
+    const R2 = rng(632);
+    const pos = g0.attributes.position;
+    // lumpy, slightly elongated: displace by a few smooth bumps, keep the rim on the ground and the summit flat
+    const bumps = Array.from({ length: 7 }, () => [(R2() - 0.5) * HR * 1.4, (R2() - 0.5) * HR * 1.4, 18 + R2() * 30, (R2() - 0.3) * 9]);
+    const disp = (x, z) => bumps.reduce((sum, [bx, bz, br, bh]) => sum + bh * Math.exp(-((x - bx) ** 2 + (z - bz) ** 2) / (br * br)), 0);
+    const cols = new Float32Array(pos.count * 3), c = new THREE.Color(), lo = new THREE.Color('#6f7f45'), mid = new THREE.Color('#8a8a55'), hi = new THREE.Color('#a08c68');
+    for (let i = 0; i < pos.count; i++) {
+      let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i) * 0.82;
+      const r = Math.hypot(x, z / 0.82);
+      if (y > 0.5 && r > 9) y = Math.max(0, y + disp(x, z) * Math.min(1, y / 8));
+      pos.setXYZ(i, x, y, z);
+      const t = y / HH, n = (Math.sin(x * 0.21) + Math.cos(z * 0.17)) * 0.06;
+      c.copy(lo).lerp(mid, Math.min(1, t * 1.6 + n)).lerp(hi, Math.max(0, t * 1.4 - 0.6));
+      cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
+    }
+    g0.deleteAttribute('uv'); g0.computeVertexNormals(); g0.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    g0.translate(HX, 0, HZ);
+    const k = new Kit(); k.frame(0, 0, 1, 0);
+    (k.b.std ||= []).push(g0);
+    const ground = (x, z) => hgt(Math.hypot(x - HX, (z - HZ) / 0.82)) + (Math.hypot(x - HX, (z - HZ) / 0.82) > 9 ? disp(x - HX, z - HZ) * Math.min(1, hgt(Math.hypot(x - HX, (z - HZ) / 0.82)) / 8) : 0);
+    // boulders and scrub
+    for (let i = 0; i < 46; i++) {
+      const a = R2() * 6.28, rr = 12 + R2() * (HR - 20), x = HX + Math.cos(a) * rr, z = HZ + Math.sin(a) * rr * 0.82, y = ground(x, z);
+      if (R2() < 0.45) k.ball(1.6 + R2() * 2.6, x, y + 0.6, z, R2() < 0.5 ? '#8f877a' : '#a39a8b', 'std', 1, 0.7, 1.1, 0);
+      else { k.ball(2.2 + R2() * 2, x, y + 2.2, z, R2() < 0.5 ? '#4f6b35' : '#5d7a3c', 'std', 1, 0.8, 1, 0); k.cyl(0.25, 0.3, 2, 5, x, y + 0.8, z, '#5a4632'); }
+    }
+    // the temple: plinth, white shrine, stepped vimana, gold kalasam, saffron flag
+    const TY = HH - 0.2, W = '#f6f3ea', S = 1.6; // drawn a little larger than life so it reads from the hostels
+    k.box(10 * S, 1.0, 10 * S, HX, TY + 0.5, HZ, '#d9d2c3');
+    k.box(5 * S, 3.6 * S, 5 * S, HX, TY + 1 + 1.8 * S, HZ, W);
+    k.box(5.6 * S, 0.35 * S, 5.6 * S, HX, TY + 1 + 3.6 * S + 0.17 * S, HZ, '#e6dccb');
+    const v0 = TY + 1 + 3.95 * S;
+    // the vimana tiers are floodlit at night (lit material: they glow warm after dark)
+    const vTop = [[4.2, 1.1], [3.3, 1.0], [2.4, 0.9], [1.5, 0.8]].reduce((y, [w, h]) => { k.box(w * S, h * S, w * S, HX, y + (h * S) / 2, HZ, '#7d6f55', 'lit'); k.box(w * S + 0.04, h * S - 0.1, w * S + 0.04, HX, y + (h * S) / 2, HZ, W); return y + h * S; }, v0);
+    k.ball(0.45 * S, HX, vTop + 0.5 * S, HZ, '#e2bf55', 'metal', 1, 1.4, 1);
+    k.box(1.4 * S, 2.2 * S, 0.1, HX, TY + 1 + 1.1 * S, HZ + 2.5 * S + 0.06, '#7a3b16');
+    k.cyl(0.07, 0.07, 9, 5, HX + 3.6 * S, TY + 5.5, HZ + 3.6 * S, '#8d8d8d', 'metal');
+    k.box(2.2, 1.4, 0.03, HX + 3.6 * S + 1.1, TY + 9.2, HZ + 3.6 * S, '#ff8c1a');
+    // steps up the south face (towards campus) with a string of bulbs
+    let prev = null;
+    for (let rr = HR - 4; rr > 8; rr -= 3.2) {
+      const x = HX + Math.sin(rr * 0.05) * 6, z = HZ + rr * 0.82, y = ground(x, z);
+      k.box(2.6, 0.35, 2.4, x, y + 0.1, z, '#d7d0c0');
+      if (prev && Math.round(rr) % 2 === 0) { k.box(0.5, 0.5, 0.5, x + 1.6, y + 1.4, z, '#ffd98a', 'lit'); k.cyl(0.04, 0.04, 1.2, 4, x + 1.6, y + 0.6, z, '#555'); }
+      prev = [x, y, z];
+    }
+    for (const [ox, oz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.box(0.8, 0.8, 0.8, HX + ox * 2.8 * S, TY + 1 + 3.95 * S, HZ + oz * 2.8 * S, '#ffe2a8', 'lit');
+    keepOut.push([HX, HZ, HR + 4]);
+    k.meshes(root, { shadow: false });
+    anim.hill = [HX, HZ];
+  });
+
   // =============================================== shared meshes: fountain water, droplets, night beams
   {
     const gs = fountainWater.map(([x, z, r, y]) => { const g = new THREE.CircleGeometry(r, 36); g.rotateX(-Math.PI / 2); g.translate(x, y, z); return g; });
@@ -1058,10 +1249,10 @@ export default async function landmarks(ctx) {
       textMats.push(Object.assign(wm, { _k: 0.55 }));
       const mesh = new THREE.Mesh(mergeGeometries(gs), wm); mesh.receiveShadow = true; mesh.renderOrder = 1; root.add(mesh);
     }
-    for (const [jets, x, z] of jetSets) {
+    for (const [jets, x, z, rad] of jetSets) {
       if (!jets.d.length) continue;
       const m = jets.mesh();
-      m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, 3, z), 12);
+      m.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, 3, z), rad || 12);
       m.frustumCulled = true;
       root.add(m);
     }
