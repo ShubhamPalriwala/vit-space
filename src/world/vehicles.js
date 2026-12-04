@@ -635,7 +635,7 @@ export default async function vehicles(ctx) {
     const av = player.avatar, car = ride.car;
     seatPos(car, DOOR[0], DOOR[1], tmp2);
     player.pos.set(tmp2[0], 0, tmp2[1]);
-    av.position.set(tmp2[0], 0.46, tmp2[1]);
+    av.position.set(tmp2[0], 0.46 + (car.y || 0), tmp2[1]);
     av.rotation.y = car.h + 0.35 + Math.sin(frame * 0.05) * 0.04 * Math.min(1, car.v);
     av.rotation.z = Math.sin(frame * 0.07) * 0.03 * Math.min(1, car.v);
   }
@@ -801,7 +801,8 @@ export default async function vehicles(ctx) {
         rt.path.at(car.s + 2.4, tmp); const ax = tmp[0], az = tmp[1];
         rt.path.at(car.s - 2.4, tmp); const bx = tmp[0], bz = tmp[1];
         car.x = (ax + bx) / 2; car.z = (az + bz) / 2; car.h = Math.atan2(ax - bx, az - bz);
-        bc.place(car.i, car.x, 0, car.z, car.h);
+        car.y = world.heightAt ? world.heightAt(car.x, car.z) : 0;
+        bc.place(car.i, car.x, car.y, car.z, car.h);
         if (play) pushPlayer(car.x, car.z, car.h, 3.65, 1.12);
         // passengers, only for shuttles near the camera
         if ((car.x - cam.x) ** 2 + (car.z - cam.z) ** 2 > PAX_D2) continue;
@@ -809,7 +810,7 @@ export default async function vehicles(ctx) {
           if (!(car.occ & (1 << sI))) continue;
           const S = SEATS[sI];
           seatPos(car, S[0], S[1], tmp2);
-          paxPut(car.i * SEATS.length + sI, tmp2[0], PAX_Y[S[3]], tmp2[1], car.h + S[2], frame * 0.02 + sI, S[3] === 0 ? 0.04 + car.v * 0.01 : 0, S[3]);
+          paxPut(car.i * SEATS.length + sI, tmp2[0], PAX_Y[S[3]] + (car.y || 0), tmp2[1], car.h + S[2], frame * 0.02 + sI, S[3] === 0 ? 0.04 + car.v * 0.01 : 0, S[3]);
         }
       }
     }

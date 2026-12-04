@@ -122,7 +122,8 @@ export class Player {
       if (!this.dragging) this.yaw += dy * Math.min(1, dt * 1.8);
     }
     const nx = this.pos.x + moveX * dt, nz = this.pos.z + moveZ * dt;
-    const r = this.world.collide(nx, nz, this.mode === 'cycle' ? 0.6 : 0.35);
+    const hereY = this.world.heightAt ? this.world.heightAt(this.pos.x, this.pos.z) : 0;
+    const r = this.world.collide(nx, nz, this.mode === 'cycle' ? 0.6 : 0.35, hereY);
     if (this.mode === 'cycle' && Math.hypot(r[0] - nx, r[1] - nz) > 0.05) this.cycleSpeed *= 0.7;
     this.pos.x = r[0]; this.pos.z = r[1];
     // jump / bunny hop
@@ -153,6 +154,12 @@ export class Player {
     d = this.canopyClip(head, -Math.sin(this.yaw) * cp, sp, -Math.cos(this.yaw) * cp, d);
     const want = this._want.set(this.pos.x - Math.sin(this.yaw) * cp * d, head + sp * d, this.pos.z - Math.cos(this.yaw) * cp * d);
     want.y = Math.max(want.y, groundY + 0.4);
+    // inside a subway box: keep the camera under the roof and close behind
+    if (groundY < -1.2 && this.world.coveredAt?.(this.pos.x, this.pos.z)) {
+      const k = Math.min(1, 4.5 / Math.max(0.01, d));
+      want.x = this.pos.x + (want.x - this.pos.x) * k; want.z = this.pos.z + (want.z - this.pos.z) * k;
+      want.y = Math.min(want.y, -0.9);
+    }
     this.camPos.lerp(want, Math.min(1, dt * 14));
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camTarget);

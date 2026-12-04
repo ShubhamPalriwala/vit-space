@@ -958,7 +958,7 @@ export default async function life(ctx) {
       if ((st.x - cam.x) ** 2 + (st.z - cam.z) ** 2 > DRAW2) continue;
       const slot = nVis++;
       if (slotOwner[slot] !== st.i) { slotOwner[slot] = st.i; applyLook(crowd, slot, st.look); }
-      crowd.place(slot, st.x, 0, st.z, st.h);
+      crowd.place(slot, st.x, world.heightAt ? world.heightAt(st.x, st.z) : 0, st.z, st.h);
       crowd.pose(slot, st.ph, st.kind === 'walk' ? st.amp : st.pose === 1 ? 0 : 0.05, st.pose);
     }
     crowd.mesh.count = nVis;
@@ -997,7 +997,7 @@ export default async function life(ctx) {
       }
       dg.amp += ((spd > 0 ? 1 : 0) - dg.amp) * Math.min(1, dt * 5);
       dg.ph += dt * (spd > 0 ? (dg.kind === 'dog' ? 9 : 12) : 1.5 + dg.wag * 4);
-      dogs.place(i, dg.x, 0, dg.z, dg.h, dg.s);
+      dogs.place(i, dg.x, world.heightAt ? world.heightAt(dg.x, dg.z) : 0, dg.z, dg.h, dg.s);
       dogs.pose(i, dg.ph, dg.amp, dg.lie, Math.max(dg.wag, dg.state === 'greet' ? 1 : 0));
     }
     dogs.commit();

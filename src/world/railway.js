@@ -1,13 +1,14 @@
 // The Katpadi–Jolarpettai main line (broad gauge, electrified) runs right through VIT: men's hostels to the north,
-// academic blocks and ladies' hostels to the south. Here it sits on an embankment; students cross through the
-// subways (Main Subway, TT Subway, PRP/SJT Subway…), and trains rumble past every few minutes.
+// academic blocks and ladies' hostels to the south. The tracks run at ground level between compound walls; students
+// cross *under* them through the sunken subways (Main Subway, TT Subway, PRP/SJT Subway…) built in subways.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { textTex } from './textures.js';
 import { rng, closestOnSeg, bbox } from './geo.js';
+import { buildSubways } from './subways.js';
 
 const GAUGE = 1.676; // Indian broad gauge
-const EMB_H = 3.6; // embankment height over most of the campus stretch
+const EMB_H = 0.45; // a low ballast bed; the line is at grade
 
 export default async function ({ scene, world, data, ui }) {
   const rails = (data.railways || []).filter((r) => !r.platform);
@@ -29,8 +30,8 @@ export default async function ({ scene, world, data, ui }) {
     return out;
   };
   const clip = (pts) => pts.filter(([x, z]) => x > ext.x0 - 200 && x < ext.x1 + 200 && z > ext.z0 - 200 && z < ext.z1 + 200);
-  // embankment height: at grade near the level crossing west of campus, rising to full height along the campus
-  const heightAt = (x) => EMB_H * THREE.MathUtils.smoothstep(x, -560, -390);
+  const heightAt = () => EMB_H;
+  const subwayInfo = buildSubways({ scene, world, data });
   const nearestOn = (x, z, pts) => {
     let best = null;
     for (let i = 1; i < pts.length; i++) { const c = closestOnSeg(x, z, pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]); if (!best || c[3] < best[3]) best = c; }
@@ -62,7 +63,8 @@ export default async function ({ scene, world, data, ui }) {
         const hit = segX(rd.pts[i - 1], rd.pts[i], centre[k - 1], centre[k]);
         if (!hit) continue;
         const s = sAt[k - 1] + Math.hypot(hit[0] - centre[k - 1][0], hit[1] - centre[k - 1][1]);
-        const subway = !!rd.tunnel || /subway/i.test(rd.name) || heightAt(hit[0]) > 1.5;
+        const subway = !!rd.tunnel || /subway/i.test(rd.name) || ['footway', 'steps', 'path'].includes(rd.type);
+        if (subway) continue; // goes underneath
         const dx = rd.pts[i][0] - rd.pts[i - 1][0], dz = rd.pts[i][1] - rd.pts[i - 1][1];
         crossings.push({ s, x: hit[0], z: hit[1], w: Math.max(4, rd.w + (subway ? 2.5 : 4)), name: rd.name, subway, roadAng: Math.atan2(dx, dz), road: rd });
       }
@@ -77,11 +79,11 @@ export default async function ({ scene, world, data, ui }) {
     gaps.push({ s0: c.s - c.w / 2, s1: c.s + c.w / 2, s: c.s, x: c.x, z: c.z, names: new Set([c.name]), subway: c.subway });
   }
   const inGap = (s, pad = 0) => gaps.find((g) => s > g.s0 - pad && s < g.s1 + pad);
-  const atGradeGaps = gaps.filter((g) => heightAt(g.x) < 1.2);
+  const atGradeGaps = gaps;
 
   // ---------- embankment
   const embPos = [], embCol = [], embIdx = [];
-  const topHalf = 6.2;
+  const topHalf = 3.9;
   const colTop = new THREE.Color('#7f776b'), colSlope = new THREE.Color('#7d7a4e'), colToe = new THREE.Color('#6e6a40');
   let prevRow = -1;
   const colliders = [];
@@ -89,9 +91,8 @@ export default async function ({ scene, world, data, ui }) {
     const [x, z] = centre[i], [tx, tz] = tangents[i];
     const nx = -tz, nz = tx;
     const h = heightAt(x);
-    const bottom = topHalf + h * 1.6;
-    const gap = inGap(sAt[i]);
-    if (gap || h < 0.05) { prevRow = -1; continue; }
+    const bottom = topHalf + 1.2;
+    if (h < 0.05) { prevRow = -1; continue; }
     const row = embPos.length / 3;
     const prof = [[-bottom, 0, colToe], [-topHalf, h, colSlope], [topHalf, h, colSlope], [bottom, 0, colToe]];
     for (const [o, y, c] of prof) { embPos.push(x + nx * o, y, z + nz * o); embCol.push(c.r, c.g, c.b); }
@@ -121,7 +122,34 @@ export default async function ({ scene, world, data, ui }) {
   const emb = new THREE.Mesh(embGeo, embMat);
   emb.receiveShadow = true; emb.castShadow = true;
   scene.add(emb);
-  for (const c of colliders) { const b = bbox(c.pts); world.buildingGrid.insertBox(c, b.x0, b.z0, b.x1, b.z1); }
+  // compound walls on both sides of the corridor (students cross underneath, never over the tracks)
+  {
+    const wallGeos = [], OFF = 9.5, WH = 2.4;
+    for (const side of [-1, 1]) {
+      let run = [];
+      const flush = () => {
+        for (let k = 1; k < run.length; k++) {
+          const [ax, az] = run[k - 1], [bx, bz] = run[k];
+          const len = Math.hypot(bx - ax, bz - az); if (len < 0.1) continue;
+          const ang = Math.atan2(bx - ax, bz - az);
+          const g = new THREE.BoxGeometry(0.28, WH, len + 0.05); g.rotateY(ang); g.translate((ax + bx) / 2, WH / 2, (az + bz) / 2); wallGeos.push(g);
+          const cap = new THREE.BoxGeometry(0.42, 0.12, len + 0.05); cap.rotateY(ang); cap.translate((ax + bx) / 2, WH + 0.06, (az + bz) / 2); wallGeos.push(cap);
+          const nx = (bz - az) / len * 0.3, nz = -(bx - ax) / len * 0.3;
+          const c = { rail: true, id: 'rwall', h: WH, pts: [[ax + nx, az + nz], [bx + nx, bz + nz], [bx - nx, bz - nz], [ax - nx, az - nz]] };
+          const bb = bbox(c.pts); world.buildingGrid.insertBox(c, bb.x0, bb.z0, bb.x1, bb.z1);
+        }
+        run = [];
+      };
+      for (let i = 0; i < centre.length; i += 2) {
+        const [x, z] = centre[i], [tx, tz] = tangents[i];
+        if (inGap(sAt[i], 8)) { flush(); continue; }
+        run.push([x - tz * side * OFF, z + tx * side * OFF]);
+      }
+      flush();
+    }
+    const wm = new THREE.Mesh(mergeGeometries(wallGeos), new THREE.MeshStandardMaterial({ color: '#d8ccb2', roughness: 0.95 }));
+    wm.castShadow = true; wm.receiveShadow = true; scene.add(wm);
+  }
 
   // ---------- per-track: ballast, sleepers, rails
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), P = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
@@ -197,7 +225,7 @@ export default async function ({ scene, world, data, ui }) {
     const ang = Math.atan2(tx, tz);
     const len = g.s1 - g.s0 + 1.2, cx = g.x, cz = g.z;
     if (h > 1.5) {
-      const bottom = topHalf + h * 1.6;
+      const bottom = topHalf + 1.2;
       // deck slab carrying the tracks over the opening
       const deck = new THREE.BoxGeometry(topHalf * 2 + 1, 0.9, len); deck.rotateY(ang + Math.PI / 2); deck.rotateY(-Math.PI / 2); deck.translate(cx, h - 0.45, cz); portalGeos.push(deck);
       // abutments closing the embankment either side of the opening
@@ -211,8 +239,10 @@ export default async function ({ scene, world, data, ui }) {
       for (const side of [-1, 1]) signs.push({ text: nm.toUpperCase(), x: cx + nx * side * (topHalf + 0.55), y: h - 0.45, z: cz + nz * side * (topHalf + 0.55), rot: Math.atan2(nx * side, nz * side) });
     }
   }
-  const portalMesh = new THREE.Mesh(mergeGeometries(portalGeos.map((g) => g.toNonIndexed())), concrete);
-  portalMesh.castShadow = true; portalMesh.receiveShadow = true; scene.add(portalMesh);
+  if (portalGeos.length) {
+    const portalMesh = new THREE.Mesh(mergeGeometries(portalGeos.map((g) => g.toNonIndexed())), concrete);
+    portalMesh.castShadow = true; portalMesh.receiveShadow = true; scene.add(portalMesh);
+  }
   for (const s of signs) {
     const t = textTex(s.text, { font: '800 72px "DM Sans", system-ui, sans-serif', color: '#ffffff', bg: '#1f4aa8', pad: 26, h: 110 });
     const w = Math.min(6, 0.75 * t.aspect);

@@ -144,4 +144,4 @@ booted = true;
 // no sign-in screen: drop straight onto campus
 ui.start(false);
 frame();
-window.__vit = Object.assign(window.__vit || {}, { world, player, ui, scene, camera, sky, renderer });
+window.__vit = Object.assign(window.__vit || {}, { world, player, ui, scene, camera, sky, renderer, THREE });

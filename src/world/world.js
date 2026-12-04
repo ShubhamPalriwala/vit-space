@@ -13,7 +13,7 @@ export class World {
     this.roadGrid = new Grid(40);
     for (const rd of [...data.roads, ...data.context.roads]) { const b = bbox(rd.pts); this.roadGrid.insertBox(rd, b.x0 - rd.w, b.z0 - rd.w, b.x1 + rd.w, b.z1 + rd.w); }
     const g = buildGround(data, scene, this.ext);
-    this.painted = g.painted; this.waterMats = g.waterMats; this.groundTex = g.groundTex;
+    this.painted = g.painted; this.waterMats = g.waterMats; this.groundTex = g.groundTex; this.groundMat = g.groundMat; this.kerbMat = g.kerbMat; this.roadMats = g.roadMats;
     const b = buildBuildings(data, scene, this.roadGrid);
     this.buildingGrid = b.colliders; this.facadeMats = b.facadeMats; this.named = b.named;
     this.waterGrid = new Grid(40);
@@ -27,10 +27,13 @@ export class World {
 
   addCircleCollider(x, z, r) { this.extraColliders.insertBox({ x, z, r }, x - r, z - r, x + r, z + r); }
 
-  collide(x, z, r) {
+  // y: the mover's ground height — underground (in a subway) only subway walls apply
+  collide(x, z, r, y = 0) {
+    const under = y < -1.5;
     for (let iter = 0; iter < 3; iter++) {
       let moved = false;
       for (const b of this.buildingGrid.query(x, z, r + 1)) {
+        if (under && !b.subwayWall) continue;
         const res = pushOut(x, z, r, b.pts);
         if (res) { x = res[0]; z = res[1]; moved = true; }
       }
@@ -38,6 +41,7 @@ export class World {
         const res = pushOut(x, z, r, a.pts);
         if (res) { x = res[0]; z = res[1]; moved = true; }
       }
+      if (under) { if (!moved) break; continue; }
       for (const c of this.extraColliders.query(x, z, r + 1)) {
         const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), m = c.r + r;
         if (d < m && d > 1e-6) { x = c.x + (dx / d) * m; z = c.z + (dz / d) * m; moved = true; }

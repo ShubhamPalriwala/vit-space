@@ -143,6 +143,7 @@ export function paintedArea(pts, y, pxPerM, paint) {
 }
 
 export function buildGround(data, scene, ext) {
+  let kerbMat = null;
   const painted = paintGround(data, ext, 4096);
   const gtex = new THREE.CanvasTexture(painted.canvas);
   gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = 8;
@@ -200,7 +201,8 @@ export function buildGround(data, scene, ext) {
     scene.add(mesh);
   }
   if (kerbGeos.length) {
-    const mesh = new THREE.Mesh(mergeGeometries(kerbGeos), new THREE.MeshStandardMaterial({ map: kerbTex(), roughness: 0.8, side: THREE.DoubleSide }));
+    kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex(), roughness: 0.8, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(mergeGeometries(kerbGeos), kerbMat);
     mesh.receiveShadow = true; mesh.castShadow = false;
     scene.add(mesh);
   }
@@ -311,7 +313,7 @@ export function buildGround(data, scene, ext) {
       }
     }
   }
-  return { painted, waterMats, roadMats, groundTex: gtex };
+  return { painted, waterMats, roadMats, groundTex: gtex, groundMat: ground.material, kerbMat };
 }
 
 function kerbRibbon(pts, off, side) {
