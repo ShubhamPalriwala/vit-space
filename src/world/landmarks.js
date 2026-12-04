@@ -1,7 +1,8 @@
-// Hero landmarks that make the campus read as VIT: the Main Gate arch on Katpadi Road, the gate and TT fountains,
+// Hero landmarks that make the campus read as VIT: the Main Gate pylons on Katpadi Road, the gate and TT fountains,
 // the Thiruvalluvar statue, the national flag, stadium galleries + floodlights + helipads, the Ruby Tower site with
 // its tower crane, VIT Lake's railing, aerator fountains and birds (the lake is closed now), the Main Gate's face-scan
-// turnstiles, SJT's glass crown, Anna Auditorium's vault, the big "VIT" letters and the hill temple beyond the stadium.
+// turnstiles, SJT's rooftop pergolas and porte-cochère, Anna Auditorium's overhanging fascia, MB's arched pavilion,
+// TT's glazed atrium, the big "VIT" letters and the hill temple beyond the stadium.
 // Everything static is merged per site and coloured with vertex colours, so each site costs only a few draw calls.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -244,23 +245,31 @@ function helipadTex() {
     x.fillRect(78, 66, 24, 124); x.fillRect(154, 66, 24, 124); x.fillRect(78, 116, 100, 24);
   });
 }
-function crownTex() {
-  const R = rng(91);
-  const lit = [];
-  const map = canvasTex(256, 64, (x, W, H) => {
-    const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#d6ebf6'); g.addColorStop(1, '#5d93bd');
-    x.fillStyle = g; x.fillRect(0, 0, W, H);
-    x.fillStyle = 'rgba(255,255,255,0.25)'; for (let i = 0; i < 8; i++) x.fillRect(i * 32 + 4, 4, 5, H - 8);
-    x.fillStyle = '#eef2f4'; for (let i = 0; i <= 8; i++) x.fillRect(i * 32 - 2, 0, 4, H);
-    x.fillRect(0, 0, W, 4); x.fillRect(0, H - 4, W, 4); x.fillRect(0, H * 0.7, W, 2);
-    for (let i = 0; i < 8; i++) lit.push(R() < 0.7);
+// Several centred lines of text on one transparent canvas ('@seal' draws a simple round seal instead of text).
+function stackTex(lines, { w = 512, scale = [], color = '#333', font = '"DM Serif Display", Georgia, serif' } = {}) {
+  const L = 96, hs = lines.map((t, i) => L * (scale[i] ?? 1) * (t === '@seal' ? 1.3 : 1.15));
+  const H = Math.ceil(hs.reduce((a, b) => a + b, 0) + 24);
+  let aspect = 1;
+  const tex = canvasTex(w, H, (x) => {
+    x.clearRect(0, 0, w, H);
+    let y = 12;
+    lines.forEach((t, i) => {
+      const sz = L * (scale[i] ?? 1), h = hs[i];
+      if (t === '@seal') {
+        const r = sz * 0.55, cx = w / 2, cy = y + h / 2;
+        x.fillStyle = color; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
+        x.strokeStyle = '#ebe7df'; x.lineWidth = 3; x.beginPath(); x.arc(cx, cy, r * 0.8, 0, 7); x.stroke();
+        x.fillStyle = '#ebe7df'; x.fillRect(cx - r * 0.45, cy + r * 0.05, r * 0.9, r * 0.12); x.fillRect(cx - r * 0.06, cy - r * 0.45, r * 0.12, r * 0.5);
+      } else {
+        x.font = `400 ${sz}px ${font}`; x.fillStyle = color; x.textAlign = 'center'; x.textBaseline = 'middle';
+        const tw = x.measureText(t).width, k = Math.min(1, (w - 20) / tw);
+        x.save(); x.translate(w / 2, y + h / 2); x.scale(k, 1); x.fillText(t, 0, 0); x.restore();
+      }
+      y += h;
+    });
   });
-  const em = canvasTex(256, 64, (x, W, H) => {
-    x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
-    for (let i = 0; i < 8; i++) { const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, lit[i] ? '#e8f4ff' : '#9cc4ea'); g.addColorStop(1, '#5d8fc4'); x.fillStyle = g; x.fillRect(i * 32 + 2, 4, 28, H - 8); }
-  });
-  map.wrapS = em.wrapS = THREE.RepeatWrapping;
-  return { map, em };
+  aspect = w / H;
+  return { tex, aspect };
 }
 
 // ---------------------------------------------------------------- the module
@@ -288,49 +297,46 @@ export default async function landmarks(ctx) {
     // gate line follows the campus wall (-436,414)→(-484,408); centred between the in/out lanes
     const GX = -465.5, GZ = 410.3;
     k.frame(GX, GZ, 0.992, 0.124); // local +z = outside (Katpadi Road), -z = into campus
-    const STONE = '#efe4cc', STONE2 = '#e2d4b6', GRAN = '#243252', GOLD = '#e8bd55';
-    const span = 16.6; // pillar centre offset
-    const beamY0 = 8.4, beamY1 = 12.6;
-    for (const s of [-1, 1]) {
-      const px = s * span;
-      k.box(4.6, 0.5, 5.0, px, 0.25, 0, '#cfc3aa');
-      k.box(4.0, 0.5, 4.4, px, 0.75, 0, STONE2);
-      k.box(3.2, beamY1 - 1.0, 3.8, px, 1.0 + (beamY1 - 1.0) / 2, 0, STONE);
-      // granite inlay panels and grooves
-      for (const f of [-1, 1]) {
-        k.box(1.6, 5.2, 0.08, px, 4.4, f * 1.93, GRAN);
-        k.box(1.9, 0.18, 0.1, px, 7.2, f * 1.93, GOLD, 'lit');
-        k.box(0.08, 6.5, 2.4, px + f * 1.63, 4.6, 0, STONE2);
+    // The real gate (photos 2012–2025) is not an arch: it is a row of free-standing square stone pylons of different
+    // heights, each with a small window-like opening near the top. The tallest, east of the lanes, stands on a plinth
+    // block carrying "VELLORE INSTITUTE OF TECHNOLOGY" with the VIT seal and "VIT UNIVERSITY" on the shaft above.
+    const STONE = '#ebe7df', STONE2 = '#dcd6cb', GRAN = '#243252', NICHE = '#b9733a';
+    const span = 16.6; // centre offset of the two main pylons (they flank the in/out lanes)
+    const pylon = (px, w, d, y0, top, slot = true) => {
+      const H = top - y0;
+      k.box(w, H, d, px, y0 + H / 2, 0, STONE);
+      // cladding joints: thin grooves every ~1.6 m on the four faces
+      for (let y = y0 + 1.6; y < top - 0.6; y += 1.6) { k.box(w + 0.04, 0.05, d + 0.04, px, y, 0, STONE2); }
+      k.box(w + 0.16, 0.22, d + 0.16, px, top + 0.11, 0, STONE2);
+      if (slot) {
+        // the opening near the top: a recessed niche on both faces, warm-lit at night
+        const sh = Math.min(2.6, H * 0.16), sw = Math.min(1.3, w * 0.34), sy = top - sh / 2 - Math.max(1.2, H * 0.09);
+        for (const f of [-1, 1]) { k.box(sw, sh, 0.12, px, sy, f * (d / 2 - 0.02), '#5a3a22'); k.box(sw * 0.8, sh * 0.85, 0.06, px, sy, f * (d / 2 + 0.03), NICHE, 'lit'); }
       }
-      k.box(3.8, 0.45, 4.4, px, beamY1 + 0.2, 0, STONE2);
-      k.box(3.4, 0.35, 4.0, px, beamY1 + 0.6, 0, STONE);
-      // lantern on each pillar
-      k.cyl(0.25, 0.35, 0.6, 8, px, beamY1 + 1.05, 0, '#2b2b2b', 'metal');
-      k.cyl(0.42, 0.32, 0.9, 8, px, beamY1 + 1.8, 0, '#fff1c8', 'lit');
-      k.cyl(0.05, 0.5, 0.35, 8, px, beamY1 + 2.42, 0, '#2b2b2b', 'metal');
-      // uplights in the plinth
-      for (const f of [-1, 1]) k.box(0.5, 0.12, 0.3, px, 1.05, f * 2.3, '#fff3d0', 'lit');
-      const [wx, wz] = k.w(px, 0); col(wx, wz, 2.4);
+    };
+    const plinth = (px, w, d, h) => {
+      k.box(w + 0.6, 0.35, d + 0.6, px, 0.17, 0, '#cfc8ba');
+      k.box(w, h, d, px, 0.35 + h / 2, 0, STONE);
+      k.box(w + 0.1, 0.06, d + 0.1, px, 0.35 + h * 0.5, 0, STONE2);
+      k.box(w + 0.2, 0.25, d + 0.2, px, 0.35 + h + 0.12, 0, STONE2);
+    };
+    // east (right, seen from Katpadi Road): the tall seal tower on its lettered plinth
+    const EB = { w: 5.8, d: 5.2, h: 7.6 }, ET = { w: 4.4, d: 3.6, top: 27 };
+    plinth(span, EB.w, EB.d, EB.h);
+    pylon(span, ET.w, ET.d, EB.h + 0.6, ET.top);
+    { const [wx, wz] = k.w(span, 0); col(wx, wz, 3.4); }
+    // west: a shorter pylon on a smaller plinth
+    plinth(-span, 5.2, 4.4, 4.4);
+    pylon(-span, 3.3, 3.0, 5.0, 18.5);
+    { const [wx, wz] = k.w(-span, 0); col(wx, wz, 2.8); }
+    // the slimmer pylons along the wall returns
+    for (const [px, w, top] of [[-(span + 6.8), 2.6, 13], [-(span + 11.4), 2.3, 9.5], [span + 10.2, 2.7, 14.5], [span + 13.6, 2.3, 10.5]]) {
+      k.box(w + 0.5, 0.3, w + 0.5, px, 0.15, 0, '#cfc8ba');
+      pylon(px, w, w, 0.3, top);
+      const [wx, wz] = k.w(px, 0); col(wx, wz, w * 0.75);
     }
-    // the spanning beam: cream body, navy granite fascia with brass lettering
-    k.box(span * 2 + 3.2, beamY1 - beamY0, 2.8, 0, (beamY0 + beamY1) / 2, 0, STONE);
-    for (const f of [-1, 1]) {
-      k.box(span * 2 - 3.4, beamY1 - beamY0 - 0.5, 0.1, 0, (beamY0 + beamY1) / 2, f * 1.42, GRAN);
-      k.box(span * 2 - 3.2, 0.1, 0.12, 0, beamY0 + 0.2, f * 1.48, GOLD, 'lit');
-      k.box(span * 2 - 3.2, 0.1, 0.12, 0, beamY1 - 0.2, f * 1.48, GOLD, 'lit');
-    }
-    k.box(span * 2 + 4.0, 0.4, 3.4, 0, beamY1 + 0.2, 0, STONE2);
-    k.box(span * 2 + 3.4, 0.25, 3.1, 0, beamY0 - 0.12, 0, STONE2);
-    // crest above the beam carrying the VIT mark
-    const crestW = 7.2, crestH = 3.2, cy0 = beamY1 + 0.4;
-    k.box(crestW, crestH, 1.6, 0, cy0 + crestH / 2, 0, STONE);
-    { const g = new THREE.CylinderGeometry(crestW / 2, crestW / 2, 1.6, 24, 1, false, Math.PI / 2, Math.PI); g.rotateX(Math.PI / 2); g.scale(1, 0.42, 1); g.translate(0, cy0 + crestH, 0); k.put(g, STONE); }
-    for (const f of [-1, 1]) {
-      k.box(5.2, 2.6, 0.08, 0, cy0 + 1.75, f * 0.82, GRAN);
-      k.box(5.5, 0.12, 0.1, 0, cy0 + 3.1, f * 0.86, GOLD, 'lit');
-      k.box(5.5, 0.12, 0.1, 0, cy0 + 0.42, f * 0.86, GOLD, 'lit');
-    }
-    k.ball(0.35, 0, cy0 + crestH + 1.55, 0, GOLD, 'lit', 1, 1.3, 1);
+    // uplights at the foot of the two main pylons
+    for (const s of [-1, 1]) for (const f of [-1, 1]) k.box(0.6, 0.12, 0.3, s * span, 0.42, f * ((s > 0 ? EB.d : 4.4) / 2 + 0.55), '#fff3d0', 'lit');
     // short compound-wall returns either side with a grille top; the east return has the pedestrian opening that
     // leads to the face-scan turnstiles ("biometrics" on the official campus map, just east of the gate)
     const GAP = [span + 3.4, span + 8.4];
@@ -407,19 +413,21 @@ export default async function landmarks(ctx) {
     }
     // flower beds hugging the pillars on the campus side
     for (const s of [-1, 1]) { flowerBed(k, s * (span + 0.2), -3.8, 6, 1.8, R); if (s < 0) flowerBed(k, s * (span + 5.6), -1.4, 5, 1.6, R); else flowerBed(k, span + 10.8, -1.4, 3.6, 1.6, R); }
-    // signage text
-    const t1 = textTex('VELLORE INSTITUTE OF TECHNOLOGY', { font: '700 112px "DM Serif Display", Georgia, serif', color: '#f5d27c', sub: '(Deemed to be University under section 3 of UGC Act, 1956)', subColor: '#f1e3bd', h: 150, pad: 26 });
-    const tw = span * 2 - 4.2, th = tw / t1.aspect;
-    const mt = textMat(t1.tex, '#ffcf7a'); textMats.push(mt);
-    const tm = new THREE.Mesh(texPlanes(k, tw, th, [[0, (beamY0 + beamY1) / 2, 1.49, 0], [0, (beamY0 + beamY1) / 2, -1.49, Math.PI]]), mt);
-    root.add(tm);
-    const t2 = textTex('VIT', { font: '400 170px "DM Serif Display", Georgia, serif', color: '#ffffff', h: 190, pad: 24 });
-    const mv = textMat(t2.tex, '#ffffff'); textMats.push(mv);
-    const vh = 2.3;
-    root.add(new THREE.Mesh(texPlanes(k, vh * t2.aspect, vh, [[0, cy0 + 1.8, 0.87, 0], [0, cy0 + 1.8, -0.87, Math.PI]]), mv));
-    for (const s of [-1, 1]) for (const f of [-1, 1]) {
-      const pl = new THREE.PlaneGeometry(3.4, 10, 1, 5);
-      beams.push(glowGeo(pl, '#ffd9a0', (x, y) => 0.55 * (0.5 - y / 10) ** 2, new THREE.Matrix4().makeTranslation(s * span, 6, f * 2.0).multiply(new THREE.Matrix4().makeRotationY(f > 0 ? 0 : Math.PI)).premultiply(k.m)));
+    // lettering on the road face of the seal tower and its plinth (dark grey incised letters, as in the photos)
+    {
+      const shaft = stackTex(['@seal', 'VIT', 'UNIVERSITY'], { w: 440, scale: [1.5, 1.25, 0.62], color: '#3a3836' });
+      const ms = textMat(shaft.tex, '#fff1d6'); textMats.push(Object.assign(ms, { _k: 0.5 }));
+      const sw = ET.w * 0.82;
+      root.add(new THREE.Mesh(texPlanes(k, sw, sw / shaft.aspect, [[span, ET.top - 5.2 - (sw / shaft.aspect) / 2, ET.d / 2 + 0.02, 0]]), ms));
+      const base = stackTex(['VELLORE', 'INSTITUTE', 'OF', 'TECHNOLOGY'], { w: 520, scale: [1, 1, 0.8, 1], color: '#3a3836' });
+      const mb = textMat(base.tex, '#fff1d6'); textMats.push(Object.assign(mb, { _k: 0.5 }));
+      const bw = EB.w * 0.72;
+      root.add(new THREE.Mesh(texPlanes(k, bw, bw / base.aspect, [[span, 0.35 + EB.h * 0.52, EB.d / 2 + 0.02, 0]]), mb));
+    }
+    // soft uplight glow on the two main pylons at night
+    for (const [s, w, y0, H] of [[1, ET.w, EB.h, ET.top - EB.h], [-1, 3.3, 4.4, 14]]) for (const f of [-1, 1]) {
+      const pl = new THREE.PlaneGeometry(w + 0.6, H, 1, 5);
+      beams.push(glowGeo(pl, '#ffe2b0', (x, y) => 0.4 * (0.5 - y / H) ** 2, new THREE.Matrix4().makeTranslation(s * span, y0 + H / 2, f * ((s > 0 ? ET.d : 3.0) / 2 + 0.25)).multiply(new THREE.Matrix4().makeRotationY(f > 0 ? 0 : Math.PI)).premultiply(k.m)));
     }
     keepOut.push([GX, GZ, 20], [...k.w(0, -8), 10]);
     k.meshes(root);
@@ -1095,86 +1103,197 @@ export default async function landmarks(ctx) {
     anim.ducks = { mesh: ducks, loops, M: new THREE.Matrix4(), Q: new THREE.Quaternion(), P: new THREE.Vector3(), S: new THREE.Vector3(1, 1, 1) };
   });
 
-  // =============================================== 9. SJT crown + entrance canopy
+  // signage helper: dark letters on a façade, facing (nx,nz), centred at (x,y,z); width capped at maxW
+  const wallSign = (text, x, y, z, nx, nz, letterH, maxW, { color = '#2e2924', font = '700 96px "DM Serif Display", Georgia, serif', glow = '#ffe9c4' } = {}) => {
+    const t = textTex(text, { font, color, h: 150, pad: 20 });
+    let w = letterH * t.aspect * 1.2; if (w > maxW) w = maxW;
+    const g = new THREE.PlaneGeometry(w, w / t.aspect); g.rotateY(Math.atan2(nx, nz)); g.translate(x + nx * 0.06, y, z + nz * 0.06);
+    const m = textMat(t.tex, glow); textMats.push(Object.assign(m, { _k: 0.6 }));
+    root.add(new THREE.Mesh(g, m));
+  };
+
+  // =============================================== 9. SJT: rooftop pergolas, grey-clad centre bay, porte-cochère
+  // Photos: SJT is a cream block with paired punched windows. Its signature is the white slatted pergolas on the roof
+  // (over both wings and the centre), a grey-clad bay framed in dark grey above the entrance, and a grey porte-cochère.
   run('sjt', () => {
     const b = bName('r20995799');
     if (!b) return;
-    const h = (b.h || 42.9) + 0.9, H = 4.6;
-    const { map, em } = crownTex();
-    const pos = [], uv = [], nor = [];
-    let L = 0;
-    const pts = b.pts;
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i], c = pts[(i + 1) % pts.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      if (len < 0.05) continue;
-      const u0 = L / 12, u1 = (L + len) / 12; L += len;
-      const nx = (c[1] - a[1]) / len, nz = -(c[0] - a[0]) / len;
-      pos.push(a[0], h, a[1], c[0], h, c[1], c[0], h + H, c[1], a[0], h, a[1], c[0], h + H, c[1], a[0], h + H, a[1]);
-      uv.push(u0, 0, u1, 0, u1, 1, u0, 0, u1, 1, u0, 1);
-      for (let q = 0; q < 6; q++) nor.push(nx, 0, nz);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    const m = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0, roughness: 0.12, metalness: 0.45, side: THREE.DoubleSide, transparent: true, opacity: 0.92 });
-    textMats.push(Object.assign(m, { _k: 1.1 }));
-    const crown = new THREE.Mesh(g, m); crown.castShadow = true; root.add(crown);
-    // white top frame and fins
+    const h = b.h || 35.1, st = 3.9;
     const k = new Kit(); k.frame(0, 0, 1, 0);
-    for (let i = 0; i < pts.length; i++) {
-      const a = pts[i], c = pts[(i + 1) % pts.length], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      if (len < 0.3) continue;
-      const ang = Math.atan2(-(c[1] - a[1]), c[0] - a[0]);
-      k.box(len + 0.3, 0.35, 0.45, (a[0] + c[0]) / 2, h + H + 0.17, (a[1] + c[1]) / 2, '#f4f5f2', 'std', ang);
-      k.box(len + 0.2, 0.08, 0.12, (a[0] + c[0]) / 2, h + H + 0.4, (a[1] + c[1]) / 2, '#cfe6ff', 'lit', ang);
-      k.box(0.35, H, 0.35, a[0], h + H / 2, a[1], '#f4f5f2');
+    const WHITE = '#f6f5f0';
+    const pts = b.pts, n = pts.length;
+    const ccw = (() => { let a = 0; for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; a += p[0] * q[1] - q[0] * p[1]; } return a > 0 ? 1 : -1; })();
+    const y0 = h + 0.9, y1 = h + 4.4;
+    for (let i = 0; i < n; i++) {
+      const a = pts[i], c = pts[(i + 1) % n], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      if (len < 12) continue;
+      const dx = (c[0] - a[0]) / len, dz = (c[1] - a[1]) / len;
+      let nx = -dz * -ccw, nz = dx * -ccw; // outward normal
+      const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
+      if (pointInPoly(mx + nx * 1.5, mz + nz * 1.5, pts)) { nx = -nx; nz = -nz; }
+      const ang = Math.atan2(-dz, dx);
+      const L = len - 3, D = 7.5, over = 1.4; // span along the edge, depth inward, overhang outward
+      const at = (u, v) => [mx + dx * u - nx * v, mz + dz * u - nz * v];
+      // perimeter beams
+      for (const v of [-over, D]) { const [x, z] = at(0, v); k.box(L, 0.45, 0.35, x, y1, z, WHITE, 'std', ang); }
+      for (const u of [-L / 2, L / 2]) { const [x, z] = at(u, (D - over) / 2); k.box(0.35, 0.45, D + over, x, y1, z, WHITE, 'std', ang); }
+      // slats across the frame
+      for (let u = -L / 2 + 0.9; u < L / 2 - 0.4; u += 0.95) { const [x, z] = at(u, (D - over) / 2); k.box(0.14, 0.32, D + over, x, y1 + 0.36, z, WHITE, 'std', ang); }
+      // posts on the inner line and at the corners of the outer line
+      for (let u = -L / 2; u <= L / 2 + 0.01; u += L / Math.max(1, Math.round(L / 8))) { const [x, z] = at(u, D); k.box(0.4, y1 - y0, 0.4, x, (y0 + y1) / 2, z, WHITE); }
+      for (const u of [-L / 2, L / 2]) { const [x, z] = at(u, 0.3); k.box(0.4, y1 - y0, 0.4, x, (y0 + y1) / 2, z, WHITE); }
     }
-    // canopy at the main entrance
+    // grey-clad bay above the entrance with its dark frame, and the porte-cochère in front
     const e = b.entrance;
     if (e) {
       k.frame(e.mx, e.mz, e.nz, -e.nx);
-      const cw = Math.min(18, e.len * 0.6), cd = 8, cy = 6.4;
-      k.box(cw, 0.12, cd, 0, cy, cd / 2, '#bcd6e6', 'glass');
-      k.box(cw + 0.3, 0.35, 0.3, 0, cy - 0.1, cd, '#d9dde2', 'metal');
-      for (const s of [-1, 1]) { k.box(0.3, 0.35, cd, s * cw / 2, cy - 0.1, cd / 2, '#d9dde2', 'metal'); k.cyl(0.16, 0.16, cy, 10, s * (cw / 2 - 0.4), cy / 2, cd - 0.4, '#d9dde2', 'metal'); const [wx, wz] = k.w(s * (cw / 2 - 0.4), cd - 0.4); col(wx, wz, 0.35); }
-      for (let x = -cw / 2 + 2; x < cw / 2 - 1; x += 3) k.box(0.12, 0.25, cd, x, cy - 0.12, cd / 2, '#d9dde2', 'metal');
-      for (let x = -cw / 2 + 3; x < cw / 2 - 1; x += 4) k.box(0.6, 0.06, 0.6, x, cy - 0.2, cd / 2, '#fff1d0', 'lit');
+      const W = Math.min(15, e.len * 0.38), yb = st * 1.2, yt = st * 6.4;
+      k.box(W, yt - yb, 0.25, 0, (yb + yt) / 2, 0.14, '#9a9fa5');
+      for (let y = yb + st * 0.3; y < yt - 0.5; y += st) for (const x of [-W / 4, W / 4]) { k.box(W * 0.3, st * 0.42, 0.06, x, y + st * 0.2, 0.3, '#39424b'); k.box(W * 0.3 + 0.25, 0.12, 0.08, x, y, 0.3, '#c9ccd0'); }
+      const FR = '#4d5258', fw = 1.3;
+      for (const sx of [-1, 1]) k.box(fw, yt - yb + 1.2, 0.9, sx * (W / 2 - fw / 2 + 0.6), (yb + yt) / 2 - 0.6 + 0.6, 0.45, FR);
+      k.box(W + 1.2 + fw, fw, 0.9, 0, yt + 0.6, 0.45, FR);
+      const cw = Math.min(16, e.len * 0.42), cd = 10, cy = 6.2, GREY = '#868c93';
+      k.box(cw, 1.1, cd, 0, cy + 0.55, cd / 2 + 0.3, GREY);
+      k.box(cw + 0.2, 0.1, cd + 0.2, 0, cy + 1.12, cd / 2 + 0.3, '#9da3a9');
+      k.box(cw - 0.6, 0.05, cd - 0.6, 0, cy - 0.02, cd / 2 + 0.3, '#d9dcdf');
+      for (let x = -cw / 2 + 2; x < cw / 2 - 1; x += 3.5) k.box(0.6, 0.06, 0.6, x, cy - 0.06, cd / 2, '#fff1d0', 'lit');
+      for (const sx of [-1, 1]) for (const zz of [cd - 0.8, 2.2]) { k.box(0.7, cy, 0.7, sx * (cw / 2 - 0.9), cy / 2, zz, '#7b8188'); const [wx, wz] = k.w(sx * (cw / 2 - 0.9), zz); col(wx, wz, 0.5); }
     }
     k.meshes(root);
   });
 
-  // =============================================== 10. ANNA AUDITORIUM vaulted roof
+  // =============================================== 10. ANNA AUDITORIUM: flat roof with a deep overhanging fascia
+  // Photos show a plain cream box whose roof slab cantilevers ~3 m all round as a tall fascia band, lettered
+  // "ANNA AUDITORIUM அண்ணா அரங்கம்" above the entrance. (There is no vault.)
   run('anna', () => {
     const b = bName('w1548342976');
     if (!b) return;
     const k = new Kit();
     const r = minRect(b.pts);
-    // vault spans the short side, axis along the long side
     k.frame(r.cx, r.cz, Math.cos(r.ang), Math.sin(r.ang));
-    const y0 = (b.h || 12.6) + 0.9, span = r.h + 1.2, rise = 5.5, len = r.w + 1.2;
-    const RAD = (span * span / 4 + rise * rise) / (2 * rise), al = Math.asin(span / 2 / RAD);
-    const vault = (radius, length, color, mat, x = 0) => {
-      const g = new THREE.CylinderGeometry(radius, radius, length, 16, 1, true, Math.PI * 1.5 - al, al * 2);
-      g.rotateZ(-Math.PI / 2); g.translate(x, y0 - RAD * Math.cos(al), 0);
-      return k.put(g, color, mat);
-    };
-    vault(RAD, len, '#b8603f');
-    for (let x = -len / 2 + 2; x < len / 2 - 1; x += 3.4) vault(RAD + 0.08, 0.22, '#8f4a32', 'std', x);
-    // gable ends
-    for (const s of [-1, 1]) {
-      const sh = new THREE.Shape();
-      const n = 16;
-      for (let i = 0; i <= n; i++) { const a = -al + (2 * al * i) / n; sh[i ? 'lineTo' : 'moveTo'](RAD * Math.sin(a), RAD * Math.cos(a) - RAD * Math.cos(al)); }
-      sh.closePath();
-      const g = new THREE.ShapeGeometry(sh); g.rotateY(s * Math.PI / 2); g.translate(s * (len / 2 - 0.3), y0, 0);
-      k.put(g, '#efe3c9');
-      // round window in each gable
-      const w = new THREE.CircleGeometry(1.4, 16); w.rotateY(s * Math.PI / 2); w.translate(s * (len / 2 - 0.25), y0 + rise * 0.45, 0); k.put(w, '#f5d38a', 'lit');
+    const h = b.h || 13.2, over = 3.2, fh = 2.2;
+    k.box(r.w + over * 2, fh, r.h + over * 2, 0, h + 1.0 - fh / 2, 0, '#efeae0');
+    k.box(r.w + over * 2 - 0.4, 0.05, r.h + over * 2 - 0.4, 0, h + 1.0 - fh - 0.03, 0, '#d9d2c4'); // soffit
+    // panel joints on the fascia
+    for (let x = -r.w / 2 - over + 3; x < r.w / 2 + over - 1; x += 3) for (const f of [-1, 1]) k.box(0.05, fh - 0.1, 0.04, x, h + 1.0 - fh / 2, f * (r.h / 2 + over + 0.01), '#cfc8ba');
+    for (let z = -r.h / 2 - over + 3; z < r.h / 2 + over - 1; z += 3) for (const f of [-1, 1]) k.box(0.04, fh - 0.1, 0.05, f * (r.w / 2 + over + 0.01), h + 1.0 - fh / 2, z, '#cfc8ba');
+    const e = b.entrance;
+    if (e) {
+      // wooden double doors up a short flight of steps on the entrance side (photo)
+      const kd = new Kit(); kd.frame(e.mx, e.mz, e.nz, -e.nx);
+      for (const x of [-e.len * 0.22, e.len * 0.22]) {
+        kd.box(2.6, 3.0, 0.2, x, 1.5 + 0.9, 0.1, '#6b4a2c'); kd.box(3.0, 0.2, 0.3, x, 3.0 + 0.95, 0.12, '#4a3220');
+        kd.box(0.04, 3.0, 0.06, x, 1.5 + 0.9, 0.22, '#3a2616');
+        kd.box(3.6, 0.9, 2.2, x, 0.45, 1.1, '#e3dccd');
+      }
+      for (const [o, m] of Object.entries(kd.b)) (k.b[o] ||= []).push(...m);
     }
-    // ridge skylight
-    k.box(len - 4, 0.3, 1.1, 0, y0 + rise + 0.1, 0, '#ffe3ad', 'lit');
     k.meshes(root);
+    if (e) {
+      // the fascia face over the entrance edge sits `over` metres out from the wall
+      wallSign('ANNA AUDITORIUM   அண்ணா அரங்கம்', e.mx + e.nx * over, h + 1.0 - fh / 2, e.mz + e.nz * over, e.nx, e.nz, 1.0, e.len * 0.8, { font: '700 96px "DM Serif Display", "Tamil Sangam MN", "Noto Sans Tamil", Georgia, serif' });
+    }
+  });
+
+  // =============================================== 10b. MAIN BUILDING (Dr. M.G.R. Block): the arched centre pavilion
+  // Photos: the south front has a raised centre pavilion with three tall arched windows of dark glass between round
+  // columns, a stepped parapet with a small pediment and a flag, and a wide cantilevered canopy lettered
+  // "Dr. M.G.R BLOCK" on two tall columns.
+  run('mb', () => {
+    const b = bName('r14938176');
+    if (!b) return;
+    const h = b.h || 16.8;
+    // the projecting bay on the south side of the footprint is the pavilion
+    let best = null;
+    for (let i = 0; i < b.pts.length; i++) { const p = b.pts[i], q = b.pts[(i + 1) % b.pts.length]; const mz = (p[1] + q[1]) / 2; if (!best || mz > best.mz) best = { p, q, mx: (p[0] + q[0]) / 2, mz }; }
+    const { p, q } = best;
+    let dx = q[0] - p[0], dz = q[1] - p[1]; if (dx < 0) { dx = -dx; dz = -dz; }
+    const k = new Kit(); k.frame(best.mx, best.mz, dx, dz); // local +x east along the front, local +z = south (outward)
+    const CREAM = '#ead6ae', CREAM2 = '#dfc89c', GL = '#2c3846';
+    const PW = 23, PD = 14, PH = h + 4.2;
+    k.box(PW, PH, PD, 0, PH / 2, 0.6 - PD / 2, CREAM);
+    // three arched recesses: dark glazing with a mullion grid, round columns between them, arch hoods above
+    const aw = 5.0, ay0 = 4.6, ay1 = PH - 6.2;
+    for (const ax of [-6.6, 0, 6.6]) {
+      k.box(aw + 0.8, ay1 - ay0 + aw / 2 + 0.6, 0.3, ax, (ay0 + ay1 + aw / 2) / 2, 0.55, '#d6c39c');
+      k.box(aw, ay1 - ay0, 0.2, ax, (ay0 + ay1) / 2, 0.72, GL);
+      { const g = new THREE.CircleGeometry(aw / 2, 16, 0, Math.PI); g.translate(ax, ay1, 0.73); k.put(g, GL); }
+      for (let y = ay0 + 1.9; y < ay1; y += 1.9) k.box(aw, 0.1, 0.06, ax, y, 0.84, '#cdbb98');
+      for (const fx of [-aw / 6, aw / 6]) k.box(0.1, ay1 - ay0, 0.06, ax + fx, (ay0 + ay1) / 2, 0.84, '#cdbb98');
+      { const g = new THREE.RingGeometry(aw / 2, aw / 2 + 0.9, 16, 1, 0, Math.PI); g.translate(ax, ay1, 0.9); k.put(g, CREAM); }
+    }
+    for (const cx of [-9.9, -3.3, 3.3, 9.9]) k.cyl(0.55, 0.62, ay1 - 0.8, 14, cx, (ay1 - 0.8) / 2 + 0.2, 1.2, CREAM2);
+    // stepped parapet with a pediment and the flag
+    k.box(PW + 0.6, 0.5, PD + 0.6, 0, PH + 0.25, 0.6 - PD / 2, CREAM2);
+    for (const [x, w, hh] of [[-10.2, 2.6, 1.6], [-6.3, 3.2, 1.0], [6.3, 3.2, 1.0], [10.2, 2.6, 1.6]]) k.box(w, hh, 1.0, x, PH + 0.5 + hh / 2, 0.4, CREAM);
+    { const sh = new THREE.Shape(); sh.moveTo(-5, 0); sh.lineTo(5, 0); sh.lineTo(0, 2.6); sh.closePath(); const g = new THREE.ExtrudeGeometry(sh, { depth: 1.0, bevelEnabled: false }); g.translate(0, PH + 0.5, -0.1); k.put(g, CREAM); }
+    k.cyl(0.06, 0.06, 6, 6, 0, PH + 3.1 + 3, -3, '#8d8d8d', 'metal');
+    k.box(2.4, 1.6, 0.03, 1.25, PH + 3.1 + 5.1, -3, '#ff9933');
+    // canopy over the porch on two tall columns
+    const CW = 31, CD = 11.5, CY = 7.4;
+    k.box(CW, 1.3, CD, 0, CY + 0.65, 0.6 + CD / 2, '#eadcbc');
+    k.box(CW - 0.6, 0.05, CD - 0.6, 0, CY - 0.02, 0.6 + CD / 2, '#f4ead2');
+    for (let x = -CW / 2 + 3; x < CW / 2 - 2; x += 4) k.box(0.5, 0.05, 0.5, x, CY - 0.06, 0.6 + CD / 2, '#fff1d0', 'lit');
+    for (const sx of [-1, 1]) { k.cyl(0.62, 0.7, CY, 16, sx * (CW / 2 - 2.6), CY / 2, 0.6 + CD - 1.2, CREAM2); const [wx, wz] = k.w(sx * (CW / 2 - 2.6), 0.6 + CD - 1.2); col(wx, wz, 0.8); }
+    for (const sx of [-1, 1]) k.cyl(0.4, 0.45, CY, 12, sx * 5.5, CY / 2, 2.2, CREAM2);
+    k.box(14, 0.3, 4, 0, 0.15, 2.6, '#d8cfbf'); k.box(12, 0.3, 3, 0, 0.45, 2.2, '#d8cfbf');
+    k.meshes(root);
+    const [sx, sz] = k.w(0, 0.6 + CD + 0.02); const nx = -dz / Math.hypot(dx, dz), nz = dx / Math.hypot(dx, dz);
+    wallSign('Dr. M.G.R BLOCK', sx, CY + 0.65, sz, nx, nz, 0.95, CW * 0.6, { color: '#2a2622' });
+    keepOut.push([...k.w(0, 6), 14]);
+  });
+
+  // =============================================== 10d. SMV: the rooftop "VIT · VELLORE INSTITUTE OF TECHNOLOGY" sign
+  // Photo (front of SMV): red box letters "VIT" over a white board on a frame above the parapet, potted plants
+  // along the roof edge, and a central portico.
+  run('smv', () => {
+    const b = bName('r20827200');
+    const e = b?.entrance;
+    if (!e) return;
+    const h = b.h || 11.4;
+    const k = new Kit(); k.frame(e.mx, e.mz, e.nz, -e.nx); // local +z = out of the façade
+    for (const sx of [-1, 1]) k.box(0.15, 3.2, 0.15, sx * 7, h + 0.9 + 1.6, -0.8, '#6d6f72', 'metal');
+    k.box(15, 0.12, 0.12, 0, h + 2.0, -0.8, '#6d6f72', 'metal');
+    // roof-edge planters along this face
+    for (let x = -e.len / 2 + 1.5; x < e.len / 2 - 1; x += 2.2) { k.box(0.8, 0.5, 0.8, x, h + 1.15, -0.7, '#b9876a'); k.ball(0.75, x, h + 1.8, -0.7, x % 3 > 1.4 ? '#4f7f3a' : '#5f8f43', 'std', 1, 0.8, 1, 0); }
+    k.meshes(root);
+    const [x1, z1] = k.w(0, -0.7);
+    wallSign('VELLORE INSTITUTE OF TECHNOLOGY', x1, h + 2.55, z1, e.nx, e.nz, 0.55, 14.5, { color: '#1f3f8f', font: '800 96px "DM Sans", system-ui, sans-serif' });
+    wallSign('VIT', x1, h + 3.75, z1, e.nx, e.nz, 1.0, 4, { color: '#c0262d', font: '800 110px "DM Serif Display", Georgia, serif' });
+  });
+
+  // =============================================== 10c. TECHNOLOGY TOWER: the glazed centre atrium
+  // Photo (north side, across the tracks): a tall strip of dark glass framed in grey with a pointed top, rising a
+  // little above the terraced roof, over the main entrance. The atrium is on the projecting north bay.
+  run('tt', () => {
+    const b = bName('r21134208');
+    if (!b) return;
+    const h = b.h || 30.4;
+    let best = null;
+    for (let i = 0; i < b.pts.length; i++) { const p = b.pts[i], q = b.pts[(i + 1) % b.pts.length]; const mz = (p[1] + q[1]) / 2, len = Math.hypot(q[0] - p[0], q[1] - p[1]); if (len > 15 && (!best || mz < best.mz)) best = { p, q, mx: (p[0] + q[0]) / 2, mz, len }; }
+    const { p, q } = best;
+    let dx = p[0] - q[0], dz = p[1] - q[1]; if (dx > 0) { dx = -dx; dz = -dz; }
+    const k = new Kit(); k.frame(best.mx, best.mz, dx, dz); // local +z points north (out of the bay)
+    const GREY = '#7b838c', DARK = '#262f39';
+    const W = 12, top = h + 2.2;
+    for (const sx of [-1, 1]) k.box(2.4, top, 1.0, sx * (W / 2 + 1.2), top / 2, 0.5, GREY);
+    k.box(W, top - 4.5, 0.3, 0, 4.5 + (top - 4.5) / 2, 0.35, DARK, 'glass');
+    k.box(W, top - 4.5, 0.12, 0, 4.5 + (top - 4.5) / 2, 0.15, '#3a4654');
+    for (let y = 4.5 + 3.8; y < top; y += 3.8) k.box(W, 0.14, 0.12, 0, y, 0.55, '#a9b0b8');
+    for (const x of [-W / 4, 0, W / 4]) k.box(0.12, top - 4.5, 0.12, x, 4.5 + (top - 4.5) / 2, 0.55, '#a9b0b8');
+    // pointed top: two raking grey members and a glazed gable
+    const peak = 5.2;
+    k.beam([-(W / 2 + 2.4), top, 0.5], [0, top + peak, 0.5], 1.6, 1.0, GREY);
+    k.beam([W / 2 + 2.4, top, 0.5], [0, top + peak, 0.5], 1.6, 1.0, GREY);
+    { const sh = new THREE.Shape(); sh.moveTo(-W / 2 - 1.2, 0); sh.lineTo(W / 2 + 1.2, 0); sh.lineTo(0, peak - 0.6); sh.closePath(); const g = new THREE.ShapeGeometry(sh); g.translate(0, top, 0.35); k.put(g, DARK); }
+    // entrance below the atrium: glazed doors and a lit soffit
+    k.box(W, 4.2, 0.2, 0, 2.1, 0.4, '#2d3a46');
+    k.box(W + 4.8, 0.6, 3.0, 0, 4.6, 1.6, '#eeece6');
+    for (const x of [-W / 3, 0, W / 3]) k.box(0.6, 0.05, 0.6, x, 4.28, 1.8, '#fff1d0', 'lit');
+    k.meshes(root);
+    const [sx, sz] = k.w(0, 3.12); const L = Math.hypot(dx, dz);
+    wallSign('TECHNOLOGY TOWER', sx, 4.6, sz, -dz / L, dx / L, 0.5, W + 4, { color: '#2a2a2a' });
   });
 
   // =============================================== 11. HILL TEMPLE behind the Outdoor Stadium, outside the north wall

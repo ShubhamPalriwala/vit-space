@@ -3,16 +3,37 @@
 // Heights and façades are stylised; footprints are real. Facts (floors, names, dates, who lives where) come from
 // vit.ac.in building and hostel pages and OSM tags; anything we could not verify is kept generic on purpose.
 
+// Façade vocabulary: see facade() in world/textures.js for the knobs (win, stripe, panel, brick, grit…). Colours are
+// matched to photos of the real blocks (sources listed in the comment above each hero style).
 export const STYLES = {
   academic: { wall: '#ece3cf', trim: '#b9ab8e', glass: '#4f7895', floor: 3.8, bay: 3.6 },
   academicBlue: { wall: '#e9e6df', trim: '#8fa2b3', glass: '#2f5d86', floor: 3.8, bay: 3.2 },
   glass: { wall: '#d7dde2', trim: '#f2f2ef', glass: '#244f78', floor: 3.9, bay: 2.4, curtain: true },
-  sjt: { wall: '#efe9dc', trim: '#ffffff', glass: '#1d4569', floor: 3.9, bay: 2.6, curtain: true },
-  prp: { wall: '#e6e1d6', trim: '#c9c2b2', glass: '#3a5f7d', floor: 3.8, bay: 3.0, curtain: true },
+  // TT: white terraced floors with dark ribbon windows, broken every ~18 m by full-height grey shafts with slit windows
+  tt: { wall: '#eeece6', trim: '#f6f5f1', band: '#f7f6f2', glass: '#2b3540', frame: '#46505b', floor: 3.8, bay: 4.5, win: 'ribbon', wh: 0.46, mullions: 4, stripe: { n: 4, color: '#56606c', w: 0.42, win: true } },
+  // SJT: cream walls, paired grey-framed windows punched into the wall (not a glass box)
+  sjt: { wall: '#ecdfc2', trim: '#e2d4b6', glass: '#39434d', frame: '#8a9198', floor: 3.9, bay: 3.6, win: 'pair', ww: 0.3, wh: 0.44, gap: 0.05, wy: 0.24 },
+  // PRP: white bands and long blue-grey windows, with grey-clad bays
+  prp: { wall: '#f1f0eb', trim: '#e4e3de', band: '#f6f6f2', glass: '#35587c', frame: '#d9dcdf', floor: 3.8, bay: 4.2, win: 'ribbon', wh: 0.44, mullions: 4, stripe: { n: 4, color: '#9097a0', w: 1, win: true } },
   heritage: { wall: '#f1e6cf', trim: '#a8794d', glass: '#5c4c3a', floor: 4.2, bay: 4.2 },
-  hostel: { wall: '#efe2c3', trim: '#c8a971', glass: '#6c5b46', floor: 3.2, bay: 3.4, balcony: true },
+  // MB (Dr. M.G.R. Block): buff walls, paired dark windows between shallow pilasters
+  mb: { wall: '#ead6ae', trim: '#dcc69c', glass: '#303b47', frame: '#a8946c', floor: 4.2, bay: 4.2, win: 'pair', ww: 0.26, wh: 0.5, gap: 0.08, stripe: { n: 2, color: '#e2cda3', w: 0.14 } },
+  // SMV: cream, deep-set paired windows in a strict grid
+  smv: { wall: '#eddcb6', trim: '#e0cda6', glass: '#2d3237', frame: '#5e5444', floor: 3.8, bay: 4.0, win: 'pair', ww: 0.24, wh: 0.5, gap: 0.04, reveal: true },
+  // Periyar library: granite-grit cladding with full-width dark glass bands on every floor
+  library: { wall: '#dccdb0', trim: '#ece7dc', band: '#eeeae2', glass: '#27313b', frame: '#8e9196', floor: 4.2, bay: 4.0, win: 'band', wh: 0.7, mullions: 3, grit: true, stripe: { n: 4, color: '#dccdb0', w: 0.9, win: false } },
+  // Anna Auditorium: a blank cream box with pilasters (the deep roof overhang is added in landmarks.js)
+  auditorium: { wall: '#ece4d2', trim: '#e2dccd', glass: '#3a3a3a', floor: 4.4, bay: 4.4, win: 'none' },
+  // MGB (Gandhi Block): white concrete volumes, exposed-brick infill panels, big glazing
+  mgb: { wall: '#f1f0ec', trim: '#e5e4df', band: '#f4f3ef', glass: '#3a4752', frame: '#c9ccce', floor: 4.2, bay: 4.6, win: 'ribbon', wh: 0.56, mullions: 2, brick: { n: 3, at: 1, color: '#a8513a' } },
+  // the curved security building west of the Main Gate: white frame with terracotta panels
+  gatehouse: { wall: '#f1efe9', trim: '#e2dfd6', glass: '#3a3a3a', floor: 4.0, bay: 2.6, win: 'none', panel: { n: 1, at: 0, color: '#c4733b', w: 0.5 } },
+  // older men's hostel blocks: buff walls, taupe stair-core piers with slit windows, small punched windows under chajjas
+  hostel: { wall: '#e9d9b8', trim: '#d6c4a0', glass: '#3e3934', frame: '#8b7a60', floor: 3.2, bay: 3.4, win: 'punched', ww: 0.42, wh: 0.5, chajja: true, stripe: { n: 4, color: '#b49c80', w: 0.62, win: true } },
   hostelPink: { wall: '#efd9cf', trim: '#bf8f7c', glass: '#5d4b44', floor: 3.2, bay: 3.4, balcony: true },
   hostelNew: { wall: '#e7e4dd', trim: '#9aa6ad', glass: '#3e5566', floor: 3.2, bay: 3.2, balcony: true },
+  // the newest MH towers (S, T): white with tan panels around the window columns
+  hostelTower: { wall: '#f2f0eb', trim: '#e4e0d8', glass: '#3a434c', frame: '#e8e5de', floor: 3.2, bay: 3.0, win: 'punched', ww: 0.34, wh: 0.48, wy: 0.24, panel: { n: 2, at: 1, color: '#d3b083', w: 0.78 } },
   shop: { wall: '#f0e2bf', trim: '#7b5b3a', glass: '#3d3328', floor: 3.4, bay: 3.0, shutter: true },
   utility: { wall: '#cfc8b8', trim: '#9c9484', glass: '#505050', floor: 3.4, bay: 4.0 },
   stadium: { wall: '#d6d0c2', trim: '#7f8c99', glass: '#3a4a58', floor: 3.0, bay: 4.0 },
@@ -24,16 +45,16 @@ export const STYLES = {
 // `sign: ''` means "no big façade sign" (small shops whose POI already gets a shop board from props.js).
 export const PLACES = {
   // ---- Academic blocks
-  r21134208: { name: 'Technology Tower', short: 'TT', cat: 'academic', levels: 8, style: 'academicBlue', sign: 'TECHNOLOGY TOWER', desc: 'TT — ground plus seven floors in the middle of campus, home to SELECT, SENSE, SAS and SSL. Ambedkar Auditorium and Shakespeare Gallery on the ground floor, VOC Gallery on the 2nd, Kamaraj Auditorium on the 7th. The TT xerox shop is claustrophobic, and the queue before a CAT runs an hour.' },
-  r20995799: { name: 'Silver Jubilee Tower', short: 'SJT', cat: 'academic', levels: 9, style: 'sjt', sign: 'SILVER JUBILEE TOWER', desc: 'SJT, opened on 29 September 2009 for VIT’s 25th year. Ground plus eight floors of SCOPE and SCORE classrooms and labs, the Homi Bhabha (4th), Sarojini Naidu (6th) and Bhagat Singh (8th) galleries, Domino’s on the ground floor, and lift queues that turn an 8 a.m. class on the 8th floor into cardio.' },
-  r14938176: { name: 'Main Building', short: 'MB', alt: 'Dr. M.G.R. Block', cat: 'academic', levels: 4, style: 'heritage', sign: 'MAIN BUILDING', desc: 'MB, officially the Dr. M.G.R. Block after the statue unveiled here in 1998. The Chancellor’s office, admissions and finance, the Channa Reddy Auditorium on the ground floor, Rajaji Hall on the 2nd, and a garden courtyard in the middle.' },
+  r21134208: { name: 'Technology Tower', short: 'TT', cat: 'academic', levels: 8, style: 'tt', sign: '', porch: false, terrace: { step: 2.9, from: 1, inset: 0.45 }, desc: 'TT — ground plus seven floors in the middle of campus, home to SELECT, SENSE, SAS and SSL. Ambedkar Auditorium and Shakespeare Gallery on the ground floor, VOC Gallery on the 2nd, Kamaraj Auditorium on the 7th. The TT xerox shop is claustrophobic, and the queue before a CAT runs an hour.' },
+  r20995799: { name: 'Silver Jubilee Tower', short: 'SJT', cat: 'academic', levels: 9, style: 'sjt', sign: 'SILVER JUBILEE TOWER', signBack: '#e6d8ba', porch: false, desc: 'SJT, opened on 29 September 2009 for VIT’s 25th year. Ground plus eight floors of SCOPE and SCORE classrooms and labs, the Homi Bhabha (4th), Sarojini Naidu (6th) and Bhagat Singh (8th) galleries, Domino’s on the ground floor, and lift queues that turn an 8 a.m. class on the 8th floor into cardio.' },
+  r14938176: { name: 'Main Building', short: 'MB', alt: 'Dr. M.G.R. Block', cat: 'academic', levels: 4, style: 'mb', sign: '', porch: false, desc: 'MB, officially the Dr. M.G.R. Block after the statue unveiled here in 1998. The Chancellor’s office, admissions and finance, the Channa Reddy Auditorium on the ground floor, Rajaji Hall on the 2nd, and a garden courtyard in the middle.' },
   r20994538: { name: 'G. D. Naidu Block', short: 'GDN', cat: 'academic', levels: 3, style: 'academic', sign: 'G.D. NAIDU BLOCK', desc: 'GDN, named after the “Edison of India”. Workshops, labs and classrooms, a canteen next door, and xerox counters along its edge. The pillar marking VIT’s 40 years went up nearby in January 2025.' },
-  r20827200: { name: 'Sir M. Visvesvaraya Block', short: 'SMV', alt: 'The Hexagon', cat: 'academic', levels: 3, style: 'academic', sign: 'SIR M. VISVESVARAYA BLOCK', desc: 'SMV, nicknamed “the Hexagon” for its shape, opened in 1998. Mostly chemistry and biotech labs (SBST), with courtyards that trap the noon sun.' },
+  r20827200: { name: 'Sir M. Visvesvaraya Block', short: 'SMV', alt: 'The Hexagon', cat: 'academic', levels: 3, style: 'smv', sign: '', roofSign: true, desc: 'SMV, nicknamed “the Hexagon” for its shape, opened in 1998. Mostly chemistry and biotech labs (SBST), with courtyards that trap the noon sun.' },
   w370764917: { name: 'CDMM Building', short: 'CDMM', cat: 'academic', levels: 4, style: 'academicBlue', sign: 'CDMM', desc: 'Centre for Disaster Mitigation and Management — opened in 2006. Classrooms, research labs and quiet corridors beside some of the best-kept lawns on campus.' },
   w1542862452: { name: 'Pearl Research Park', short: 'PRP', cat: 'academic', levels: 9, style: 'prp', sign: 'PEARL RESEARCH PARK', desc: 'PRP — lower ground plus G+7 floors and over ten lakh sq ft, opened by Chief Minister M. K. Stalin in February 2023. Lettered wings A to F around a courtyard (“the PRP maze” — students draw annotated maps), agriculture labs on the 5th and 6th floors, and a ten-minute walk to MB that everyone underestimates.' },
-  w741165347: { name: 'Mahatma Gandhi Block', short: 'MGB', alt: 'Gandhi Block', cat: 'academic', levels: 5, style: 'academic', sign: 'MAHATMA GANDHI BLOCK', desc: 'The Gandhi Block (2019) beyond PRP — home to the School of Architecture (V-SPARC) and the School of Design (V-SIGN), studios around courtyards, the Era Sezhiyan Auditorium and an IGBC Platinum green rating.' },
-  w93175156: { name: 'Periyar E.V.R. Central Library', short: 'Library', cat: 'academic', levels: 6, style: 'heritage', sign: 'PERIYAR E.V.R. CENTRAL LIBRARY', desc: 'The central library: six floors, biometric entry, open till 12:30 a.m. on weekdays. Silent floors upstairs, CAT-week crowds downstairs, and the coolest air-conditioning on campus in April.' },
-  w1548342976: { name: 'Anna Auditorium', short: 'Anna Audi', cat: 'landmark', levels: 3, style: 'heritage', sign: 'ANNA AUDITORIUM', desc: 'Anna Audi — about 1,800 seats under one vaulted roof. Convocations, club inductions, Riviera rehearsals and every guest lecture you were made to attend.' },
+  w741165347: { name: 'Mahatma Gandhi Block', short: 'MGB', alt: 'Gandhi Block', cat: 'academic', levels: 4, style: 'mgb', sign: 'MAHATMA GANDHI BLOCK', desc: 'The Gandhi Block (2019) beyond PRP — home to the School of Architecture (V-SPARC) and the School of Design (V-SIGN), studios around courtyards, the Era Sezhiyan Auditorium and an IGBC Platinum green rating.' },
+  w93175156: { name: 'Periyar E.V.R. Central Library', short: 'Library', cat: 'academic', levels: 6, style: 'library', sign: 'PERIYAR EVR CENTRAL LIBRARY', signAt: 'low', desc: 'The central library: six floors, biometric entry, open till 12:30 a.m. on weekdays. Silent floors upstairs, CAT-week crowds downstairs, and the coolest air-conditioning on campus in April.' },
+  w1548342976: { name: 'Anna Auditorium', short: 'Anna Audi', cat: 'landmark', levels: 3, style: 'auditorium', sign: '', porch: false, desc: 'Anna Audi — about 1,800 seats under one vaulted roof. Convocations, club inductions, Riviera rehearsals and every guest lecture you were made to attend.' },
   w93175045: { name: 'C.S. Hall', short: 'CS Hall', cat: 'academic', levels: 2, style: 'heritage', sign: 'C.S. HALL', desc: 'A hall beside Anna Audi, used for workshops, club events and the odd placement talk.' },
   w1432256650: { name: 'TT Annexe', short: 'TT Annexe', cat: 'academic', levels: 3, style: 'academicBlue', sign: 'TT ANNEXE', desc: 'The annexe to Technology Tower, listed in TT’s own floor directory. Small, easy to miss, and somehow always where your lab is.' },
   w93127404: { name: 'Estates Office & CTS', short: 'Estates', cat: 'services', levels: 2, style: 'utility', sign: 'ESTATES OFFICE · CTS', desc: 'Estates and the Centre for Technical Support — where you go when the hostel Wi-Fi gives up.' },
@@ -43,7 +64,7 @@ export const PLACES = {
   // ---- Services, gates and landmarks
   w370765052: { name: 'Health Centre', short: 'Health Centre', cat: 'services', levels: 2, style: 'academic', sign: 'HEALTH CENTRE', desc: 'The campus health centre: doctors on call, a 24-hour pharmacy and an ambulance on standby. Also the source of every medical-leave certificate during CAT season.' },
   r21227412: { name: 'VIT Guest House', short: 'Guest House', cat: 'services', levels: 3, style: 'heritage', sign: 'GUEST HOUSE', desc: 'Where parents stay on admission day, and visiting professors on every other day.' },
-  w1555145366: { name: 'Main Gate', short: 'Main Gate', cat: 'landmark', levels: 1, style: 'heritage', desc: 'The main entrance on Katpadi Road. Face-scan turnstiles on the pedestrian side, a guard checking parcels in the sun, and delivery riders waiting outside for “the guy in 2nd year”. Show your ID. Every time.' },
+  w1555145366: { name: 'Main Gate', short: 'Main Gate', cat: 'landmark', levels: 1, style: 'gatehouse', sign: '', porch: false, desc: 'The main entrance on Katpadi Road. Face-scan turnstiles on the pedestrian side, a guard checking parcels in the sun, and delivery riders waiting outside for “the guy in 2nd year”. Show your ID. Every time.' },
   w1530184785: { name: 'Gate 3', short: 'Gate 3', alt: 'Ladies’ Hostel Entry', cat: 'landmark', levels: 1, style: 'utility', sign: '', desc: 'Gate 3, the Ladies’ Hostel entry on Katpadi Road (OSM still calls the booth “3A Gate”; the official map doesn’t). Limra, Tara Maa and Aunty’s mess are across the road, which is the whole point of walking out of it.' },
   w93175159: { name: 'Shopping Complex', short: 'Shops', alt: 'Indian Bank · Post Office · AllMart', cat: 'services', levels: 2, style: 'shop', sign: 'SHOPPING COMPLEX', desc: 'The row west of GDN by Gate 2A: the Indian Bank branch, a post office, the AllMart supermarket and a barber, with the Trendset gym in the same building. Where every fresher opens the bank account the hostel form asks for.' },
   w1544710223: { name: 'Indian Bank ATM', short: 'ATM', cat: 'services', levels: 1, style: 'utility', sign: '', desc: 'An Indian Bank ATM kiosk near SJT. The queue is longest the day after pocket money arrives.' },
@@ -100,12 +121,12 @@ export const PLACES = {
   r21136436: { name: 'MH L Block', alt: 'Netaji Subhas Chandra Bose Block', cat: 'hostel-men', levels: 10, style: 'hostel', sign: 'L BLOCK', desc: 'L Block, named after Netaji Subhas Chandra Bose.' },
   r21109571: { name: 'MH M Block', alt: 'Quaid-e-Millat Muhammed Ismail Block', cat: 'hostel-men', levels: 11, style: 'hostelNew', sign: 'M BLOCK', desc: 'M Block, named after Quaid-e-Millat Muhammed Ismail. A regular block that many first-years call home.' },
   w1540238549: { name: 'MH M Annexe', alt: 'Quaid-e-Millat – M Annex', cat: 'hostel-men', levels: 4, style: 'hostelNew', sign: 'M ANNEXE' },
-  r21109570: { name: 'MH N Block', alt: 'Charles Darwin Block', cat: 'hostel-men', levels: 11, style: 'hostelNew', sign: 'N BLOCK', desc: 'N Block, named after Charles Darwin. Street Bites is at its foot.' },
+  r21109570: { name: 'MH N Block', alt: 'Charles Darwin Block', cat: 'hostel-men', levels: 11, style: 'hostel', sign: 'N BLOCK', desc: 'N Block, named after Charles Darwin. Street Bites is at its foot.' },
   w1539926098: { name: 'MH P Block', alt: 'Sardar Patel Block', cat: 'hostel-men', levels: 6, style: 'hostelNew', sign: 'P BLOCK', desc: 'P Block, named after Sardar Patel. Darling, the PR Caterers messes and an Indian Bank ATM are all inside — you never have to leave.' },
   r21111598: { name: 'MH Q Block', alt: 'Atal Bihari Vajpayee Block', cat: 'hostel-men', levels: 14, style: 'hostelNew', sign: 'Q BLOCK', desc: 'Q Block, the deluxe tower named after Atal Bihari Vajpayee, opened in March 2019. AC rooms and a long view over campus.' },
   r21116787: { name: 'MH R Block', alt: 'Muthamizh Arignar Kalaignar M. Karunanidhi Block', cat: 'hostel-men', levels: 19, style: 'hostelNew', sign: 'R BLOCK', desc: 'R Block — ground plus eighteen floors and room for over 1,300 students, the tallest hostel on campus. Opened by Chief Minister M. K. Stalin in February 2023.' },
-  w1432256652: { name: 'LH S Block', alt: 'Abdul Kalam Block · ex-MH S', cat: 'hostel-women', levels: 14, style: 'hostelNew', sign: 'S BLOCK', desc: 'S Block, named after Dr. A. P. J. Abdul Kalam — a men’s deluxe tower until March 2026, now LH “S block” for about 2,000 girls. It is fenced off from the MH side, and residents walk to class through the PRP tunnel.' },
-  w1432256651: { name: 'MH T Block', alt: 'Jagadish Chandra Bose Block', cat: 'hostel-men', levels: 14, style: 'hostelNew', sign: 'T BLOCK', desc: 'T Block, named after Jagadish Chandra Bose, at the far north-east of MH. Its twin, S Block, went to the ladies in 2026; the shuttle from Chillout Plaza still turns round between them.' },
+  w1432256652: { name: 'LH S Block', alt: 'Abdul Kalam Block · ex-MH S', cat: 'hostel-women', levels: 14, style: 'hostelTower', sign: 'S BLOCK', desc: 'S Block, named after Dr. A. P. J. Abdul Kalam — a men’s deluxe tower until March 2026, now LH “S block” for about 2,000 girls. It is fenced off from the MH side, and residents walk to class through the PRP tunnel.' },
+  w1432256651: { name: 'MH T Block', alt: 'Jagadish Chandra Bose Block', cat: 'hostel-men', levels: 14, style: 'hostelTower', sign: 'T BLOCK', desc: 'T Block, named after Jagadish Chandra Bose, at the far north-east of MH. Its twin, S Block, went to the ladies in 2026; the shuttle from Chillout Plaza still turns round between them.' },
 
   // ---- Ladies' hostels. The 2017–18 LH newsletter lists Indira Gandhi, Kalpana Chawla, Mother Teresa, Jhansi Rani,
   // Ida Scudder and Suu Kyi; later blocks are G, H and J (Sarojini Naidu) plus RG Tower.

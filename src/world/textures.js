@@ -35,12 +35,18 @@ function noise(ctx, w, h, amt, r, alpha = 0.06) {
 const cache = new Map();
 
 // A façade tile is BAYS wide and FLOORS tall; walls map u = metres / (bay * BAYS), v = metres / (floor * FLOORS).
+// Style knobs (all optional; styles without `win` keep the original punched-window look):
+//   win: 'punched' | 'pair' | 'ribbon' | 'band' | 'slot' | 'none' — window pattern per bay
+//   ww/wh: window width (of bay) / height (of floor) · frame: window frame colour · chajja: sunshade over windows
+//   stripe: { n, color, w, win } — a full-height coloured pier on every n-th bay (TT's grey shafts, MH stair cores)
+//   panel: { n, color } — a coloured vertical panel behind the window column on every n-th bay (new MH towers)
+//   brick: { n } — exposed-brick infill on every n-th bay (MGB) · grit: stone-grit speckle (library cladding)
+//   band: colour of the floor-slab band (defaults to trim) · reveal: deep-set window shadow
 export const BAYS = 4, FLOORS = 4;
 export function facade(styleName, style, seed = 1) {
   const key = 'f' + styleName + seed;
   if (cache.has(key)) return cache.get(key);
   const r = rng(seed * 977 + 13);
-  const PX = 64; // pixels per metre-ish unit; tile pixels per bay
   const bw = 128, fh = Math.round((128 * style.floor) / style.bay);
   const W = bw * BAYS, H = fh * FLOORS;
   const [c, x] = canvas(W, H);
@@ -48,21 +54,68 @@ export function facade(styleName, style, seed = 1) {
   ex.fillStyle = '#000'; ex.fillRect(0, 0, W, H);
   // wall base with subtle weathering streaks (Vellore monsoon stains)
   x.fillStyle = style.wall; x.fillRect(0, 0, W, H);
+  if (style.grit) {
+    // granite-grit cladding: dense light/dark speckle, faint panel joints
+    for (let i = 0; i < W * H * 0.18; i++) { const v = r(); x.fillStyle = v < 0.5 ? `rgba(70,60,50,${0.08 + r() * 0.12})` : `rgba(255,255,250,${0.1 + r() * 0.15})`; x.fillRect(r() * W, r() * H, 1 + r() * 1.5, 1 + r() * 1.5); }
+    x.fillStyle = 'rgba(0,0,0,0.07)'; for (let i = 0; i < W; i += bw / 2) x.fillRect(i, 0, 1, H); for (let j = 0; j < H; j += fh / 3) x.fillRect(0, j, W, 1);
+  }
   for (let i = 0; i < 40; i++) {
     x.fillStyle = `rgba(80,70,50,${0.02 + r() * 0.05})`;
     x.fillRect(r() * W, r() * H, 2 + r() * 6, 10 + r() * 60);
   }
   noise(x, W, H, 3000, r, 0.05);
+  const mode = style.win || (style.curtain ? 'curtain' : style.bare ? 'bare' : 'legacy');
+  const frame = style.frame || shade(style.trim, 0.6);
+  const glassGrad = (x0, y0, w, h, k = 1) => {
+    const g = x.createLinearGradient(x0, y0, x0 + w, y0 + h);
+    g.addColorStop(0, shade(style.glass, 1.4 * k)); g.addColorStop(1, shade(style.glass, 0.75 * k));
+    return g;
+  };
+  const isStripe = (b) => style.stripe && b % style.stripe.n === 0;
+  const isPanel = (b) => style.panel && b % style.panel.n === (style.panel.at ?? 1);
+  const isBrick = (b) => style.brick && b % style.brick.n === (style.brick.at ?? 0);
+  // vertical elements that run the full tile height: piers, panels, brick infill
+  for (let b = 0; b < BAYS; b++) {
+    const x0 = b * bw;
+    if (isPanel(b)) { const pw = bw * (style.panel.w ?? 0.62); x.fillStyle = style.panel.color; x.fillRect(x0 + (bw - pw) / 2, 0, pw, H); }
+    if (isBrick(b)) {
+      x.fillStyle = style.brick.color || '#a9503a'; x.fillRect(x0 + 4, 0, bw - 8, H);
+      for (let yy = 0, row = 0; yy < H; yy += 5, row++) {
+        x.fillStyle = 'rgba(235,215,195,0.55)'; x.fillRect(x0 + 4, yy, bw - 8, 1);
+        for (let xx = x0 + 4 + (row % 2) * 6; xx < x0 + bw - 4; xx += 12) { x.fillRect(xx, yy, 1, 5); x.fillStyle = `rgba(${90 + r() * 60},${30 + r() * 25},${20 + r() * 15},0.25)`; x.fillRect(xx + 1, yy + 1, 11, 4); x.fillStyle = 'rgba(235,215,195,0.55)'; }
+      }
+    }
+    if (isStripe(b)) { const sw = bw * (style.stripe.w ?? 1); x.fillStyle = style.stripe.color; x.fillRect(x0 + (bw - sw) / 2, 0, sw, H); }
+  }
   for (let fl = 0; fl < FLOORS; fl++) {
     const y0 = H - (fl + 1) * fh;
     // floor slab band
-    x.fillStyle = style.trim; x.fillRect(0, y0 + fh - 10, W, 10);
+    if (mode !== 'band' || style.band) { x.fillStyle = style.band || style.trim; x.fillRect(0, y0 + fh - 10, W, 10); }
     x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(0, y0 + fh - 2, W, 2);
+    if (mode === 'ribbon' || mode === 'band') {
+      // continuous glazing across the tile: ribbon windows over a solid spandrel (TT, PRP) or a full glass band (library)
+      const gh = fh * (style.wh ?? (mode === 'band' ? 0.8 : 0.5)), gy = mode === 'band' ? y0 + fh * 0.88 - gh : y0 + fh * (1 - (style.wh ?? 0.5) - 0.16);
+      for (let b = 0; b < BAYS; b++) {
+        if (isStripe(b) && !style.stripe.win) continue;
+        const x0 = b * bw, inStripe = isStripe(b), inset = inStripe ? bw * 0.38 : 0;
+        x.fillStyle = glassGrad(x0, gy, bw, gh); x.fillRect(x0 + inset, gy, bw - inset * 2, gh);
+        x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(x0 + inset + 6, gy + 3, 8, gh - 6);
+        x.fillStyle = frame;
+        const m = style.mullions ?? 3;
+        for (let k = 0; k <= m; k++) x.fillRect(x0 + inset + ((bw - inset * 2) * k) / m - 1, gy, 3, gh);
+        x.fillRect(x0 + inset, gy, bw - inset * 2, 2); x.fillRect(x0 + inset, gy + gh - 3, bw - inset * 2, 3);
+        if (mode === 'ribbon') { x.fillStyle = 'rgba(0,0,0,0.22)'; x.fillRect(x0 + inset, gy, bw - inset * 2, 4); }
+        if (r() < 0.45) { const warm = r() < 0.6; ex.fillStyle = warm ? '#ffd9a0' : '#d8ecff'; ex.fillRect(x0 + inset + 3, gy + 3, bw - inset * 2 - 6, gh - 6); }
+      }
+      continue;
+    }
     for (let b = 0; b < BAYS; b++) {
       const x0 = b * bw;
       const lit = r() < 0.45;
       const warm = r() < 0.7;
-      if (style.curtain) {
+      if (isStripe(b) && !style.stripe.win) continue;
+      if (isBrick(b)) continue;
+      if (mode === 'curtain') {
         // full-height glazing with mullions
         const g = x.createLinearGradient(x0, y0, x0 + bw, y0 + fh);
         g.addColorStop(0, shade(style.glass, 1.35)); g.addColorStop(0.5, style.glass); g.addColorStop(1, shade(style.glass, 0.7));
@@ -70,9 +123,41 @@ export function facade(styleName, style, seed = 1) {
         x.fillStyle = 'rgba(255,255,255,0.18)'; x.fillRect(x0 + 8, y0 + 8, 10, fh - 28);
         x.fillStyle = style.trim; x.fillRect(x0, y0, 4, fh); x.fillRect(x0 + bw / 2 - 1, y0, 3, fh); x.fillRect(x0, y0 + fh * 0.62, bw, 3);
         if (lit) { ex.fillStyle = warm ? '#ffd9a0' : '#cfe6ff'; ex.fillRect(x0 + 4, y0 + 6, bw - 8, fh - 20); }
-      } else if (style.bare) {
+      } else if (mode === 'bare') {
         x.fillStyle = '#3b3833'; x.fillRect(x0 + 10, y0 + 12, bw - 20, fh - 30);
         x.fillStyle = '#77726a'; x.fillRect(x0 + bw / 2 - 5, y0, 10, fh);
+      } else if (mode === 'none') {
+        // blank wall (auditoria): pilasters and recessed panels
+        x.fillStyle = shade(style.wall, 1.07); x.fillRect(x0, y0, 16, fh);
+        x.fillStyle = 'rgba(0,0,0,0.14)'; x.fillRect(x0 + 16, y0, 4, fh);
+        x.fillStyle = 'rgba(255,255,255,0.18)'; x.fillRect(x0 - 3, y0, 3, fh);
+        x.fillStyle = 'rgba(0,0,0,0.06)'; x.fillRect(x0 + 28, y0 + 12, bw - 44, fh - 30);
+      } else if (mode === 'pair' || mode === 'slot' || (mode === 'punched' && style.win)) {
+        const inStripe = isStripe(b);
+        const n = mode === 'pair' && !inStripe ? 2 : 1;
+        const ww0 = inStripe ? bw * 0.16 : bw * (style.ww ?? (mode === 'slot' ? 0.18 : mode === 'pair' ? 0.3 : 0.5));
+        const wh = fh * (inStripe ? 0.6 : style.wh ?? (mode === 'slot' ? 0.72 : 0.5));
+        const gap = bw * (style.gap ?? 0.06);
+        const tot = n * ww0 + (n - 1) * gap;
+        const wy = y0 + fh * (style.wy ?? 0.2);
+        for (let k = 0; k < n; k++) {
+          const wx = x0 + (bw - tot) / 2 + k * (ww0 + gap);
+          if (style.chajja) { x.fillStyle = shade(style.trim, 0.9); x.fillRect(wx - 6, wy - 9, ww0 + 12, 7); x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(wx - 4, wy - 2, ww0 + 8, 5); }
+          // reveal: the window sits deep in the wall, so its head and one jamb are in shadow
+          x.fillStyle = 'rgba(0,0,0,0.28)'; x.fillRect(wx - 3, wy - 3, ww0 + 6, wh + 6);
+          x.fillStyle = glassGrad(wx, wy, ww0, wh); x.fillRect(wx, wy, ww0, wh);
+          if (style.reveal) { x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(wx, wy, ww0, 7); x.fillRect(wx, wy, 5, wh); }
+          x.strokeStyle = frame; x.lineWidth = 2.5; x.strokeRect(wx, wy, ww0, wh);
+          x.beginPath(); x.moveTo(wx + ww0 / 2, wy); x.lineTo(wx + ww0 / 2, wy + wh); if (mode !== 'slot') { x.moveTo(wx, wy + wh * 0.3); x.lineTo(wx + ww0, wy + wh * 0.3); } x.stroke();
+          if (!inStripe && r() < 0.2) { x.fillStyle = 'rgba(240,235,220,0.7)'; x.fillRect(wx + 3, wy + wh * 0.32, ww0 * (0.3 + r() * 0.4), wh * 0.66); }
+          x.fillStyle = shade(style.trim, 1.05); x.fillRect(wx - 3, wy + wh, ww0 + 6, 4); // sill
+          if (lit) { ex.fillStyle = warm ? '#ffcf8a' : '#d8ecff'; ex.fillRect(wx + 1, wy + 1, ww0 - 2, wh - 2); }
+        }
+        if (style.balcony && !inStripe && r() < 0.6) {
+          const cols = ['#2b5fa8', '#c23b3b', '#f0f0f0', '#3a8f5c', '#f2c14e', '#6a4fa3', '#222', '#e07a3f'];
+          x.fillStyle = cols[Math.floor(r() * cols.length)];
+          x.fillRect(x0 + (bw - tot) / 2 + r() * tot * 0.6, wy + wh * 0.35, 10 + r() * 12, 12 + r() * 10);
+        }
       } else {
         const ww = bw * (style.balcony ? 0.5 : 0.62), wh = fh * 0.52;
         const wx = x0 + (bw - ww) / 2, wy = y0 + fh * 0.18;

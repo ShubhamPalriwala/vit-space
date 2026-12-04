@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLACES, STYLES } from '../data/places.js';
 import { facade, roofTex, textTex, BAYS, FLOORS } from './textures.js';
-import { signedArea, pointInPoly, bbox, Grid, rng, hashStr, distToPolyline } from './geo.js';
+import { signedArea, pointInPoly, bbox, Grid, rng, hashStr, distToPolyline, minRect } from './geo.js';
 
 export function describe(b) {
   const meta = PLACES[b.id] || {};
@@ -101,6 +101,43 @@ function insetPts(pts, d) {
   return out;
 }
 
+// Clip a ring to the band |(p - c)·axis| <= half (Sutherland–Hodgman against two parallel lines).
+function clipBand(pts, cx, cz, ax, az, half) {
+  let ring = pts;
+  for (const s of [1, -1]) {
+    const out = [];
+    const f = (p) => half - s * ((p[0] - cx) * ax + (p[1] - cz) * az);
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i], b = ring[(i + 1) % ring.length], fa = f(a), fb = f(b);
+      if (fa >= 0) out.push(a);
+      if ((fa >= 0) !== (fb >= 0)) { const t = fa / (fa - fb); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+    }
+    ring = out;
+    if (ring.length < 3) return null;
+  }
+  return ring;
+}
+
+// Terraced massing (TT): the lower `from` floors use the whole footprint; every floor above steps in by `step` metres
+// at both ends of the long axis (and by `inset` on every side, which leaves a white terrace band at each floor).
+// Returns [{pts, holes, y0, y1}] from bottom to top.
+function tiers(b, d, st) {
+  const t = d.meta.terrace, h = d.levels * st.floor;
+  if (!t) return [{ pts: b.pts, holes: b.holes || [], y0: 0, y1: h }];
+  const mr = minRect(b.pts), ax = Math.cos(mr.ang), az = Math.sin(mr.ang);
+  const long = mr.w >= mr.h ? [ax, az] : [-az, ax], half = Math.max(mr.w, mr.h) / 2;
+  const out = [{ pts: b.pts, holes: b.holes || [], y0: 0, y1: t.from * st.floor }];
+  for (let i = t.from; i < d.levels; i++) {
+    const k = i - t.from + 1;
+    let ring = clipBand(b.pts, mr.cx, mr.cz, long[0], long[1], half - k * t.step);
+    if (!ring) break;
+    if (t.inset) ring = insetPts(ring, k * t.inset);
+    const holes = (b.holes || []).filter((hh) => hh.every((p) => pointInPoly(p[0], p[1], ring)));
+    out.push({ pts: ring, holes, y0: i * st.floor, y1: (i + 1) * st.floor });
+  }
+  return out;
+}
+
 export function buildBuildings(data, scene, roadGrid) {
   const groups = new Map(); // key style|variant → {walls:[], style}
   const roofs = [], parapets = [], trims = [], plinths = [], sheetRoofs = [];
@@ -145,20 +182,26 @@ export function buildBuildings(data, scene, roadGrid) {
     if (!groups.has(key)) groups.set(key, { style: d.style, variant, geos: [] });
     const tileW = st.bay * BAYS, tileH = st.floor * FLOORS;
     const TINTS = [[1, 1, 1], [1, 0.97, 0.91], [0.96, 0.97, 1], [1, 0.93, 0.88], [0.95, 0.95, 0.93], [1, 0.98, 0.95]];
-    const tint = TINTS[hashStr(b.id + 'tint') % TINTS.length];
-    groups.get(key).geos.push(wallsGeo(b.pts, 0, h, tileW, tileH, b.holes, tint));
+    // hero styles are colour-matched to photos, so they skip the random tint
+    const tint = st.win && !d.style.startsWith('hostel') ? TINTS[0] : TINTS[hashStr(b.id + 'tint') % TINTS.length];
     // granite plinth band at the foot of the wall
     if (!b.outside || b.a > 300) plinths.push(wallsGeo(insetPts(b.pts, -0.07), 0, 0.65, 1, 1));
-    // parapet
-    const par = 0.9;
-    parapets.push(wallsGeo(b.pts, h, h + par, 1, 1, b.holes));
-    const inner = insetPts(b.pts, 0.25);
-    const ig = wallsGeo(inner.slice().reverse(), h, h + par, 1, 1);
-    // flip normals for the inner face so it faces into the roof
-    const nrm = ig.attributes.normal; for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, -nrm.getX(i), 0, -nrm.getZ(i));
-    parapets.push(ig);
-    parapets.push(ringCap(b.pts, inner, h + par));
-    roofs.push(capGeo(b.pts, b.holes, h + 0.05));
+    const tierList = tiers(b, d, st);
+    for (const tr of tierList) {
+      groups.get(key).geos.push(wallsGeo(tr.pts, tr.y0, tr.y1, tileW, tileH, tr.holes, tint));
+      // parapet (on terraced blocks every tier gets one: the white terrace railings)
+      const par = 0.9, top = tr.y1;
+      parapets.push(wallsGeo(tr.pts, top, top + par, 1, 1, tr.holes));
+      const inner = insetPts(tr.pts, 0.25);
+      const ig = wallsGeo(inner.slice().reverse(), top, top + par, 1, 1);
+      // flip normals for the inner face so it faces into the roof
+      const nrm = ig.attributes.normal; for (let i = 0; i < nrm.count; i++) nrm.setXYZ(i, -nrm.getX(i), 0, -nrm.getZ(i));
+      parapets.push(ig);
+      parapets.push(ringCap(tr.pts, inner, top + par));
+      roofs.push(capGeo(tr.pts, tr.holes, top + 0.05));
+    }
+    const roofPts = tierList[tierList.length - 1].pts;
+    b.roofPts = roofPts;
     solids.push(b);
     if (!b.outside) {
       // rooftop clutter
@@ -166,18 +209,18 @@ export function buildBuildings(data, scene, roadGrid) {
       const nTank = d.levels >= 3 ? Math.min(14, Math.ceil(b.a / 350)) : b.a > 120 ? 1 : 0;
       const tries = nTank * 6 + 20;
       let placedT = 0, placedS = 0;
-      const nSolar = d.style.startsWith('hostel') || d.style === 'academic' || d.style === 'heritage' ? Math.min(30, Math.floor(b.a / 120)) : 0;
+      const nSolar = d.style.startsWith('hostel') || ['academic', 'heritage', 'sjt', 'smv', 'mb'].includes(d.style) ? Math.min(30, Math.floor(b.a / 120)) : 0;
       for (let t = 0; t < tries + nSolar * 4 && (placedT < nTank || placedS < nSolar); t++) {
         const x = bb.x0 + r() * (bb.x1 - bb.x0), z = bb.z0 + r() * (bb.z1 - bb.z0);
-        if (!pointInPoly(x, z, b.pts) || b.holes?.some((hh) => pointInPoly(x, z, hh))) continue;
-        let edge = Infinity; for (let i = 0; i < b.pts.length; i++) { const p = b.pts[i], q = b.pts[(i + 1) % b.pts.length]; edge = Math.min(edge, distToPolyline(x, z, [p, q])); }
+        if (!pointInPoly(x, z, roofPts) || b.holes?.some((hh) => pointInPoly(x, z, hh))) continue;
+        let edge = Infinity; for (let i = 0; i < roofPts.length; i++) { const p = roofPts[i], q = roofPts[(i + 1) % roofPts.length]; edge = Math.min(edge, distToPolyline(x, z, [p, q])); }
         if (edge < 2) continue;
         if (placedT < nTank && r() < 0.5) { tanks.push([x, h, z, 0.7 + r() * 0.3]); placedT++; if (r() < 0.4) { tanks.push([x + 1.7, h, z, 0.7 + r() * 0.3]); } }
         else if (placedS < nSolar) { solar.push([x, h, z, Math.PI / 2 + (r() - 0.5) * 0.05]); placedS++; }
       }
       if (d.levels >= 5) {
         const c = b.c;
-        if (pointInPoly(c[0], c[1], b.pts)) liftRooms.push([c[0], h, c[1], 4 + r() * 2, 3 + r() * 1.5, 4 + r() * 2]);
+        if (pointInPoly(c[0], c[1], roofPts) && !d.meta.noLiftRoom) liftRooms.push([c[0], h, c[1], 4 + r() * 2, 3 + r() * 1.5, 4 + r() * 2]);
       }
       if (d.levels >= 2 && b.a > 200) {
         for (let k = 0; k < Math.min(8, d.levels); k++) {
@@ -195,7 +238,7 @@ export function buildBuildings(data, scene, roadGrid) {
         if (best) {
           b.entrance = best;
           if (d.meta.sign !== '' && (d.meta.sign || d.meta.cat)) signs.push({ b, edge: best, text: d.meta.sign || d.name.toUpperCase(), h, st, d });
-          if (d.levels >= 2 && d.style !== 'construction') porches.push({ edge: best, st });
+          if (d.levels >= 2 && d.style !== 'construction' && d.meta.porch !== false) porches.push({ edge: best, st });
         }
       }
     }
@@ -217,7 +260,7 @@ export function buildBuildings(data, scene, roadGrid) {
     scene.add(mesh);
   }
   if (plinths.length) { const pm = new THREE.Mesh(mergeGeometries(plinths.map(stripUV)), new THREE.MeshStandardMaterial({ color: '#6b655c', roughness: 0.7 })); pm.receiveShadow = true; scene.add(pm); }
-  const parMesh = new THREE.Mesh(mergeGeometries(parapets.map(stripUV)), new THREE.MeshStandardMaterial({ color: '#d9cfba', roughness: 0.9 }));
+  const parMesh = new THREE.Mesh(mergeGeometries(parapets.map(stripUV)), new THREE.MeshStandardMaterial({ color: '#e3dccb', roughness: 0.9 }));
   parMesh.castShadow = true; parMesh.receiveShadow = true; scene.add(parMesh);
   const rt = roofTex();
   const roofMesh = new THREE.Mesh(mergeGeometries(roofs), new THREE.MeshStandardMaterial({ map: rt, roughness: 0.95 }));
@@ -326,11 +369,13 @@ function bestEdge(b, roadGrid) {
 function addSign(scene, { b, edge, text, h, st, d }) {
   const { mx, mz, nx, nz, len } = edge;
   const hostel = d.meta.cat?.startsWith('hostel');
-  const big = !hostel && d.levels >= 3;
-  const letterH = hostel ? 2.2 : big ? Math.min(2.4, 0.9 + d.levels * 0.18) : 0.9;
+  const low = d.meta.signAt === 'low';
+  const big = !hostel && !low && d.levels >= 3;
+  // hostel names sit low, over the entrance (photos of H, G, N, S and T blocks), not on the roofline
+  const letterH = hostel ? 1.5 : big ? Math.min(2.4, 0.9 + d.levels * 0.18) : 0.9;
   const t = textTex(text, {
     font: hostel ? '800 110px "DM Sans", system-ui, sans-serif' : '700 96px "DM Serif Display", Georgia, serif',
-    color: hostel ? '#1d2c4c' : st.curtain ? '#ffffff' : '#7a2f1d', h: 150, pad: 20,
+    color: d.meta.signColor || (hostel ? '#1d2c4c' : st.curtain ? '#ffffff' : st.win ? '#2e2924' : '#7a2f1d'), h: 150, pad: 20,
   });
   let w = letterH * t.aspect * 1.2;
   const maxW = len * 0.85;
@@ -338,10 +383,16 @@ function addSign(scene, { b, edge, text, h, st, d }) {
   w *= k;
   const hh = (w / t.aspect);
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, hh), new THREE.MeshStandardMaterial({ map: t.tex, transparent: true, roughness: 0.6, emissive: new THREE.Color(st.curtain ? '#ffffff' : '#ffddaa'), emissiveMap: t.tex, emissiveIntensity: 0, alphaTest: 0.05 }));
-  const y = big || hostel ? h - st.floor * 0.45 : Math.min(h - 0.6, 5.2);
+  const y = big ? h - st.floor * 0.45 : hostel ? Math.min(h - 1, st.floor * 1.6 + 0.8) : Math.min(h - 0.6, low ? 5.9 : 5.2);
   m.position.set(mx + nx * 0.12, y, mz + nz * 0.12);
   m.rotation.y = Math.atan2(nx, nz);
   m.userData.sign = true;
   scene.add(m);
+  if (d.meta.signBack) {
+    // a plain wall band behind the letters, so they read against the window grid (SJT's top floor)
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.08, hh * 1.25), new THREE.MeshStandardMaterial({ color: d.meta.signBack, roughness: 0.9 }));
+    back.position.set(mx + nx * 0.08, y, mz + nz * 0.08); back.rotation.y = m.rotation.y; back.receiveShadow = true;
+    scene.add(back);
+  }
   (scene.userData.signMats ||= []).push(m.material);
 }
